@@ -1,6 +1,7 @@
-# Run summary - 2026-12-06_19-54-40
+# Run summary - 2026-12-06_20-36-45
 
 - Input file: **3E.csv** (true unbalance level 3, used only to check results)
+- Data-processing engine: SIMULATED (Python stand-in, not KNIME - testing only)
 - crewAI LLM used: False; Jev decision model used: False
 - Methods chosen: Vibration_1: FFT, Vibration_2: FFT, Vibration_3: FFT
 - Operating state: high_speed
@@ -17,8 +18,6 @@
 5. [Action Officer](05_action_officer.md)
 
 ## Plots
-
-![spectrum](spectrum_comparison.png)
 
 ![z-scores](zscore_timeline.png)
 

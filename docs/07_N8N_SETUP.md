@@ -1,6 +1,6 @@
 # 07. n8n automation
 
-n8n automates the workflow: it starts a run (by button or every hour), receives the decision and routes it.
+n8n automates the workflow: it starts a run (by button or every hour), receives the decision and routes it. One n8n execution runs the agents **and** both KNIME workflows: the Python API starts KNIME in batch mode.
 
 ```
 [Run now] ─┐
@@ -45,7 +45,8 @@ Open http://localhost:5678 and create the local owner account (stays on your lap
 
 ## 7.4 Run it
 
-- Click **Execute workflow**. The HTTP node can take a few minutes (all five agents run).
+- Click **Execute workflow**. The HTTP node can take a few minutes (KNIME runs twice and all five agents run).
+- If `KNIME_MODE=manual` is set, the terminal running `api.py` asks you to execute each KNIME workflow and press Enter there.
 - The output shows the decision JSON, and exactly one of the three end nodes turns green.
 - A new folder appears in `runs/`.
 

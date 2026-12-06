@@ -1,7 +1,7 @@
 """
-src package: all the building blocks of the agentic sensor workflow.
+src package: the agent side of the workflow.
 
-Python computes (data_loader, windowing, states, zscore_analysis, fft_analysis,
-strategy, severity_model), Jev decides (jev_client), crewAI agents explain
-(agents), and the pipeline module wires everything together.
+KNIME computes (three workflows, started by knime_runner), the Jev model
+decides (jev_client), crewAI agents examine, steer KNIME and explain
+(agents, strategy), actions act, and the pipeline module wires it together.
 """

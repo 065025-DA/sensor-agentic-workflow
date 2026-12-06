@@ -1,96 +1,103 @@
 """
 pipeline.py
 ===========
-Purpose : The conductor. Runs the five agent steps in order and passes each
-          step's results to the next one.
+Purpose : The conductor. Runs the five agent steps in order. KNIME does all
+          the data processing and modelling; the agents decide, guide KNIME
+          and act.
 
-    Sensor CSV
+    Sensor CSVs (0E = healthy baseline, input = file to check)
        |
-    [1] Data Inspector   load + check + profile                  -> 01_data_inspector.md
+    [1] Data Inspector   Python copies the files to knime_io/ and runs
+                         KNIME 01_feature_engine (windows, RMS, FFT features).
+                         The agent examines KNIME's feature tables.          -> 01_data_inspector.md
        |
-    [2] Strategy Advisor windows, speed states, evidence,
-                         Jev decides z-score vs FFT per thread    -> 02_strategy_advisor.md
+    [2] Strategy Advisor measures evidence on the healthy features; the Jev
+                         model decides z-score or FFT per thread; the
+                         decision is written to knime_io/control.csv,
+                         which steers KNIME's Rule Engine nodes.             -> 02_strategy_advisor.md
        |
-    [3] Signal Analyst   run the chosen method (and the other one
-                         for comparison) against the healthy
-                         baseline of the SAME speed state         -> 03_signal_analyst.md
+    [3] Signal Analyst   runs KNIME 02_analysis_engine (k-Means speed
+                         states, z-scores per state, flags with the chosen
+                         method, Random Forest severity prediction) and
+                         reads the results.                                  -> 03_signal_analyst.md
        |
-    [4] Decision Maker   Jev: operating state, P(unbalanced),
-                         severity                                 -> 04_decision_maker.md
+    [4] Decision Maker   Jev: operating state, P(unbalanced), severity     -> 04_decision_maker.md
        |
-    [5] Action Officer   choose + execute action (ticket, log,
-                         JSON for n8n)                            -> 05_action_officer.md
+    [5] Action Officer   ticket + action log + JSON for n8n                -> 05_action_officer.md
        |
-    00_run_summary.md + decision.json + features.csv + plots
-
-Each step is a small function so it can be explained on its own.
+    00_run_summary.md + decision.json + window_results.csv + plots
 """
 
 import json
+import shutil
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 
 import config
-from src import actions, agents, jev_client, plots, report_writer, severity_model, strategy
-from src.data_loader import load_sensor_file, profile
-from src.states import SpeedStateModel
-from src.windowing import build_window_table
-from src.zscore_analysis import fit_baseline_stats, flag_anomalies, zscores
+from src import actions, agents, jev_client, knime_runner, plots, report_writer, strategy
 
 
-def run(input_path, baseline_path=None, use_llm=None, use_jev=None, max_seconds=None):
+def run(input_path, baseline_path=None, use_llm=None, use_jev=None):
     """Run the whole workflow on one input file. Returns the final decision dict."""
-    baseline_path = baseline_path or (config.DATA_DIR / config.BASELINE_FILE)
-    # Load first, so a missing file fails before an empty run folder is created.
-    baseline_df = load_sensor_file(baseline_path, max_seconds)
-    input_df = load_sensor_file(input_path, max_seconds)
-    run_dir = report_writer.create_run_dir()
+    input_path = Path(input_path)
+    baseline_path = Path(baseline_path or (config.DATA_DIR / config.BASELINE_FILE))
+    for p in (input_path, baseline_path):
+        if not p.exists():
+            raise FileNotFoundError(f"{p} not found. Put the dataset CSVs in {config.DATA_DIR}.")
 
-    # Decide automatically which AI services are usable (can be forced on/off).
     use_llm = agents.llm_available() if use_llm is None else use_llm
     use_jev = jev_client.is_available() if use_jev is None else use_jev
-    print(f"[run] folder: {run_dir}")
     print(f"[run] crewAI LLM: {'ON' if use_llm else 'OFF (offline templates)'}; "
-          f"Jev decision model: {'ON' if use_jev else 'OFF (rule fallback)'}")
+          f"Jev decision model: {'ON' if use_jev else 'OFF (rule fallback)'}; KNIME mode: {config.KNIME_MODE}")
 
-    # ---------------- Step 1: Data Inspector ----------------
-    facts1 = {"input": profile(input_df), "baseline": profile(baseline_df)}
+    # ---------------- Step 1: Data Inspector (KNIME feature engine) ----------------
+    knime_runner.prepare_inputs(input_path, baseline_path)
+    knime_runner.write_control()                                   # methods not decided yet
+    status_features = knime_runner.run_workflow(config.WORKFLOW_FEATURES)
+    feats_in = knime_runner.read_output("features_input.csv")
+    feats_base = knime_runner.read_output("features_baseline.csv")
+
+    run_dir = report_writer.create_run_dir()
+    print(f"[run] folder: {run_dir}")
+    true_level = _level_from_name(input_path.name)
+    facts1 = {
+        "engine": status_features,
+        "input": _profile(feats_in, input_path.name),
+        "baseline": _profile(feats_base, baseline_path.name),
+    }
     _write(run_dir, 1, "inspector", facts1,
-           "Data accepted for analysis (no blocking quality problems).", use_llm)
+           f"KNIME feature tables accepted for analysis ({status_features}).", use_llm)
 
-    # ---------------- Step 2: Strategy Advisor ----------------
-    baseline_table = build_window_table(baseline_df)
-    input_table = build_window_table(input_df)
-    state_model = SpeedStateModel().fit(baseline_table)
-    baseline_table = state_model.label(baseline_table)
-    input_table = state_model.label(input_table)
-
-    evidence = strategy.thread_evidence(baseline_table)
-    chosen, decided_by, decision_lines = {}, {}, []
+    # ---------------- Step 2: Strategy Advisor (decides, then guides KNIME) ----------------
+    evidence = strategy.thread_evidence(feats_base)
+    chosen, decided_by, lines = {}, {}, []
     for thread, ev in evidence.items():
         method, source, probs = _choose_method(thread, ev, use_jev)
-        chosen[thread] = method
-        decided_by[thread] = source
-        decision_lines.append(f"- **{thread} -> {method.upper()}** (decided by {source}"
-                              + (f"; probabilities {probs}" if probs else "") + ")")
-    facts2 = {"speed_states_rpm_centres": state_model.centres_rpm, "evidence": evidence, "chosen": chosen,
-              "decided_by": decided_by}
-    _write(run_dir, 2, "strategist", facts2, "\n".join(decision_lines), use_llm)
+        chosen[thread], decided_by[thread] = method, source
+        lines.append(f"- **{thread} -> {method.upper()}** (decided by {source}"
+                     + (f"; probabilities {probs}" if probs else "") + ")")
+    control = knime_runner.write_control(chosen)                   # <- this is how the agent guides KNIME
+    lines.append(f"\nWritten to `knime_io/control.csv` for KNIME: `{control}`")
+    facts2 = {"evidence": evidence, "chosen": chosen, "decided_by": decided_by, "control_csv": control}
+    _write(run_dir, 2, "strategist", facts2, "\n".join(lines), use_llm)
 
-    # ---------------- Step 3: Signal Analyst ----------------
-    facts3 = _analyse(baseline_table, input_table, chosen)
-    input_table.to_csv(run_dir / "features.csv", index=False)
-    first = config.VIBRATION_COLUMNS[0]
-    plots.spectrum_comparison(baseline_df, input_df, baseline_table, input_table, first, run_dir)
-    plots.zscore_timeline(input_table, first, run_dir)
-    plots.states_plot(input_table, run_dir)
+    # ---------------- Step 3: Signal Analyst (KNIME analysis engine) ----------------
+    status_analysis = knime_runner.run_workflow(config.WORKFLOW_ANALYSIS)
+    results = knime_runner.read_output("window_results.csv")
+    states = knime_runner.read_output("states.csv")
+    results, state_names = _name_states(results, states)
+    facts3 = _summarise_results(results, chosen, state_names, status_analysis)
+    results.to_csv(run_dir / "window_results.csv", index=False)
+    plots.zscore_timeline(results, run_dir)
+    plots.states_plot(results, run_dir)
     _write(run_dir, 3, "analyst", facts3,
-           "Anomaly rates computed with the method chosen for each thread "
-           "(the other methods are shown only for comparison).", use_llm)
+           "KNIME flagged windows using the method chosen for each thread "
+           "(the other method's rates are shown only for comparison).", use_llm)
 
     # ---------------- Step 4: Decision Maker ----------------
-    facts4 = _decide(input_table, facts3, chosen, use_jev)
+    facts4 = _decide(results, facts3, chosen, use_jev)
     _write(run_dir, 4, "decider", facts4,
            f"Operating state **{facts4['operating_state']}**, P(unbalanced) = "
            f"**{facts4['p_unbalanced']:.2f}**, severity **{facts4['severity_label']}** "
@@ -98,34 +105,59 @@ def run(input_path, baseline_path=None, use_llm=None, use_jev=None, max_seconds=
 
     # ---------------- Step 5: Action Officer ----------------
     action = actions.choose_action(facts4["p_unbalanced"], facts4["severity_index"], facts4["operating_state"])
-    context = {"file": facts1["input"]["file"], **facts4}
-    action = actions.execute(action, run_dir, context)
-    facts5 = {**action}
-    _write(run_dir, 5, "actor", facts5, f"Action level **{action['level']}** executed.", use_llm)
+    action = actions.execute(action, run_dir, {"file": input_path.name, **facts4})
+    _write(run_dir, 5, "actor", dict(action), f"Action level **{action['level']}** executed.", use_llm)
 
     # ---------------- Summary ----------------
+    shutil.copyfile(knime_runner.io_path("control.csv"), run_dir / "control.csv")
     result = {
         "run_folder": run_dir.name,
-        "file": facts1["input"]["file"],
-        "true_unbalance_level": input_df.attrs.get("true_level"),
+        "file": input_path.name,
+        "true_unbalance_level": true_level,
         "methods": chosen,
         "operating_state": facts4["operating_state"],
         "p_unbalanced": round(facts4["p_unbalanced"], 3),
         "severity": facts4["severity_label"],
         "decision_source": facts4["source"],
         "action": action,
+        "engine": status_analysis,
         "llm_used": use_llm,
         "jev_used": use_jev,
     }
     (run_dir / "decision.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    _summary(run_dir, result, facts3)
+    _summary(run_dir, result)
     print(f"[run] action: {action['level']}  (P(unbalanced)={result['p_unbalanced']}, severity={result['severity']})")
     return result
 
 
 # ---------------------------------------------------------------------------
-# Helpers for each step
+# Helpers
 # ---------------------------------------------------------------------------
+def _level_from_name(name):
+    """'3E.csv' -> 3 (true unbalance level, used only to check results)."""
+    return int(name[0]) if name[:1].isdigit() else None
+
+
+def _profile(features, file_name):
+    """Facts about one file, read from KNIME's feature table."""
+    facts = {
+        "file": file_name,
+        "windows": int(len(features)),
+        "minutes_analysed": round(len(features) * config.WINDOW_SECONDS / 60, 1),
+        "rpm_min": round(float(features["rpm_mean"].min()), 1),
+        "rpm_max": round(float(features["rpm_mean"].max()), 1),
+        "missing_values": int(features.isna().sum().sum()),
+        "threads": {},
+    }
+    for col in config.VIBRATION_COLUMNS:
+        facts["threads"][col] = {
+            "rms_mean": round(float(features[f"{col}_rms"].mean()), 5),
+            "rms_max": round(float(features[f"{col}_rms"].max()), 5),
+            "amp_1x_mean": round(float(features[f"{col}_amp_1x"].mean()), 5),
+        }
+    return facts
+
+
 def _write(run_dir, number, key, facts, decision_text, use_llm):
     spec = agents.AGENTS[key]
     explanation = agents.explain(key, facts, decision_text, use_llm)
@@ -144,58 +176,66 @@ def _choose_method(thread, ev, use_jev):
     return method, f"rule fallback: {reason}", None
 
 
-def _analyse(baseline_table, input_table, chosen):
-    """Score every window with both methods; keep the chosen one for decisions."""
+def _name_states(results, states):
+    """KNIME's k-Means calls clusters cluster_0, cluster_1 ... in random order.
+    Sort them by their RPM centre and rename them low_speed / medium_speed / high_speed."""
+    order = states.sort_values("rpm_centre")["Cluster"].tolist()
+    names = ["low_speed", "medium_speed", "high_speed"] if len(order) == 3 else \
+            [f"speed_{i + 1}" for i in range(len(order))]
+    mapping = dict(zip(order, names))
+    results = results.copy()
+    results["state"] = results["Cluster"].map(mapping)
+    results["start_s"] = results["window_id"] * config.WINDOW_SECONDS + config.SKIP_SECONDS
+    centres = {mapping[c]: round(float(r), 1) for c, r in zip(states["Cluster"], states["rpm_centre"])}
+    return results, centres
+
+
+def _summarise_results(results, chosen, state_centres, engine_status):
+    thr = config.Z_THRESHOLD
     per_thread = {}
-    any_flag = np.zeros(len(input_table), dtype=bool)
-    for t in config.VIBRATION_COLUMNS:
-        rms_stats = fit_baseline_stats(baseline_table, f"{t}_rms")
-        fft_stats = fit_baseline_stats(baseline_table, f"{t}_amp_1x")
-        input_table[f"{t}_z_rms"] = zscores(input_table, f"{t}_rms", rms_stats, by_state=True)
-        input_table[f"{t}_z_fft"] = zscores(input_table, f"{t}_amp_1x", fft_stats, by_state=True)
-        z_global = zscores(input_table, f"{t}_rms", rms_stats, by_state=False)
-
-        flags_z = flag_anomalies(input_table[f"{t}_z_rms"].to_numpy())
-        flags_f = flag_anomalies(input_table[f"{t}_z_fft"].to_numpy())
-        chosen_flags = flags_f if chosen[t] == "fft" else flags_z
-        input_table[f"{t}_flag"] = chosen_flags
-        any_flag |= chosen_flags
-        per_thread[t] = {
+    for k, t in enumerate(config.VIBRATION_COLUMNS, start=1):
+        r = {
             "method": chosen[t],
-            "anomaly_rate_chosen": round(float(chosen_flags.mean()), 3),
-            "anomaly_rate_zscore": round(float(flags_z.mean()), 3),
-            "anomaly_rate_fft": round(float(flags_f.mean()), 3),
-            "anomaly_rate_global_z": round(float(flag_anomalies(z_global).mean()), 3),
-            "median_z_chosen": round(float(np.median(input_table[f"{t}_z_fft" if chosen[t] == "fft" else f"{t}_z_rms"])), 2),
+            "anomaly_rate_chosen": round(float(results[f"flag_{k}"].mean()), 3),
+            "anomaly_rate_zscore": round(float((results[f"z_rms_{k}"] > thr).mean()), 3),
+            "anomaly_rate_fft": round(float((results[f"z_fft_{k}"] > thr).mean()), 3),
+            "median_z_chosen": round(float(results[f"z_fft_{k}" if chosen[t] == "fft" else f"z_rms_{k}"].median()), 2),
         }
-    input_table["any_flag"] = any_flag
-
-    levels = severity_model.predict_levels(input_table)
+        if f"z_global_{k}" in results:
+            r["anomaly_rate_global_z"] = round(float((results[f"z_global_{k}"] > thr).mean()), 3)
+        per_thread[t] = r
+    flag_cols = [f"flag_{k}" for k in (1, 2, 3)]
+    any_flag = results[flag_cols].max(axis=1)
+    level = None
+    if "Prediction (level)" in results:
+        level = int(np.median(results["Prediction (level)"].astype(float)))
     return {
-        "n_windows": int(len(input_table)),
-        "state_counts": {k: int(v) for k, v in input_table["state"].value_counts().items()},
+        "engine": engine_status,
+        "n_windows": int(len(results)),
+        "speed_states_rpm_centres": state_centres,
+        "state_counts": {k: int(v) for k, v in results["state"].value_counts().items()},
         "per_thread": per_thread,
         "anomaly_rate_any": round(float(any_flag.mean()), 3),
-        "severity_model_median_level": None if levels is None else int(np.median(levels)),
+        "severity_model_median_level": level,
     }
 
 
-def _decide(input_table, facts3, chosen, use_jev):
+def _decide(results, facts3, chosen, use_jev):
     """Final health decision: Jev model if available, otherwise transparent rules."""
-    state_mode = Counter(input_table["state"]).most_common(1)[0][0]
+    state_mode = Counter(results["state"]).most_common(1)[0][0]
     rate = facts3["anomaly_rate_any"]
     model_level = facts3["severity_model_median_level"]
 
     if use_jev:
         state_text = (
             f"Rotating shaft vibration analysis over {facts3['n_windows']} windows. "
-            f"Windows per speed state: {facts3['state_counts']}. "
-            f"Methods per sensor thread: {chosen}. "
+            f"Windows per speed state: {facts3['state_counts']}. Methods per sensor thread: {chosen}. "
             f"Share of windows flagged as unusual compared with HEALTHY windows of the SAME speed state: "
             f"{rate:.0%} (healthy machines show about 0-5%). Per thread: "
             + "; ".join(f"{t}: {r['anomaly_rate_chosen']:.0%} (median z {r['median_z_chosen']})"
                         for t, r in facts3["per_thread"].items())
-            + (f". A trained Random Forest predicts unbalance level {model_level} on a 0-4 scale." if model_level is not None else ".")
+            + (f". A Random Forest trained in KNIME predicts unbalance level {model_level} on a 0-4 scale."
+               if model_level is not None else ".")
         )
         answers = jev_client.ask(state_text, jev_client.health_questions(sorted(facts3["state_counts"])))
         if answers and {"operating_state", "unbalanced", "severity"} <= set(answers):
@@ -207,25 +247,23 @@ def _decide(input_table, facts3, chosen, use_jev):
                     "severity_label": jev_client.SEVERITY_LEVELS[sev],
                     "source": f"Jev model '{config.JEV_MODEL}'", "jev_state_text": state_text}
 
-    # ---- rule fallback (documented in docs/ARCHITECTURE.md) ----
-    p = min(1.0, rate / 0.5)                         # half the windows unusual -> certain
-    if model_level is not None:
-        sev = model_level                            # trust the trained model for severity
-    else:
-        sev = int(np.digitize(rate, [0.1, 0.3, 0.5, 0.8]))   # 0..4 from the anomaly rate
-    return {"operating_state": state_mode, "p_unbalanced": p, "severity_index": sev,
-            "severity_label": jev_client.SEVERITY_LEVELS[sev],
-            "source": "rule fallback (anomaly rate" + (" + Random Forest severity)" if model_level is not None else ")")}
+    # ---- rule fallback (documented in docs/02_ARCHITECTURE.md) ----
+    p = min(1.0, rate / 0.5)                              # half the windows unusual -> certain
+    sev = model_level if model_level is not None else int(np.digitize(rate, [0.1, 0.3, 0.5, 0.8]))
+    return {"operating_state": state_mode, "p_unbalanced": p, "severity_index": int(sev),
+            "severity_label": jev_client.SEVERITY_LEVELS[int(sev)],
+            "source": "rule fallback (anomaly rate" + (" + KNIME Random Forest severity)" if model_level is not None else ")")}
 
 
-def _summary(run_dir, r, facts3):
+def _summary(run_dir, r):
     lines = [
         f"# Run summary - {r['run_folder']}",
         "",
         f"- Input file: **{r['file']}**" + (f" (true unbalance level {r['true_unbalance_level']}, used only to check results)"
                                          if r["true_unbalance_level"] is not None else ""),
+        f"- Data-processing engine: {r['engine']}",
         f"- crewAI LLM used: {r['llm_used']}; Jev decision model used: {r['jev_used']}",
-        f"- Methods chosen: " + ", ".join(f"{t}: {m.upper()}" for t, m in r["methods"].items()),
+        "- Methods chosen: " + ", ".join(f"{t}: {m.upper()}" for t, m in r["methods"].items()),
         f"- Operating state: {r['operating_state']}",
         f"- Probability of unbalance: {r['p_unbalanced']}",
         f"- Severity: {r['severity']}",
@@ -240,8 +278,6 @@ def _summary(run_dir, r, facts3):
         "5. [Action Officer](05_action_officer.md)",
         "",
         "## Plots",
-        "",
-        "![spectrum](spectrum_comparison.png)",
         "",
         "![z-scores](zscore_timeline.png)",
         "",

@@ -5,7 +5,7 @@ Purpose : Define the five crewAI agents and let each one write its part of
           the run log.
 
 Division of labour (the key architecture idea, worth saying in the viva):
-    - Python modules COMPUTE      (numbers are exact and reproducible)
+    - KNIME COMPUTES              (data processing + models; numbers are exact and reproducible)
     - the Jev model DECIDES       (typed answers with probabilities)
     - crewAI agents EXPLAIN       (turn facts + decisions into readable reasoning,
                                    flag doubts, and hand over to the next agent)
@@ -117,15 +117,17 @@ def _explain_with_crewai(agent_key, facts, decision_text):
 # Offline templates (same facts, fixed wording)
 # ---------------------------------------------------------------------------
 def _inspector(f, d):
-    lines = [f"- File **{f['input']['file']}** holds {f['input']['rows']:,} rows "
-             f"({f['input']['duration_seconds']} s) sampled at {f['input']['sampling_rate_hz']} Hz.",
-             f"- Speed ranged from {f['input']['rpm_min']} to {f['input']['rpm_max']} RPM, so the "
-             f"machine passed through several operating states.",
-             f"- Rows dropped for missing values: {f['input']['rows_dropped_missing']}.",
-             f"- Healthy reference file: **{f['baseline']['file']}**."]
-    for t, s in f["input"]["threads"].items():
-        lines.append(f"- {t}: std {s['std']} (spread of the vibration values).")
-    lines.append("\n**Conclusion:** data is complete and ready for analysis.")
+    i, b = f["input"], f["baseline"]
+    lines = [f"- Engine: {f['engine']}.",
+             f"- KNIME turned **{i['file']}** into {i['windows']} windows "
+             f"({i['minutes_analysed']} minutes of data, {config.WINDOW_SECONDS:.0f} s per window).",
+             f"- Speed ranged from {i['rpm_min']} to {i['rpm_max']} RPM, so the machine passed "
+             f"through several operating states.",
+             f"- Missing values in the feature table: {i['missing_values']}.",
+             f"- Healthy reference: **{b['file']}** ({b['windows']} windows)."]
+    for t, s in i["threads"].items():
+        lines.append(f"- {t}: average RMS {s['rms_mean']}, average 1x amplitude {s['amp_1x_mean']}.")
+    lines.append("\n**Conclusion:** data is complete and ready for the strategy decision.")
     return "\n".join(lines)
 
 
@@ -142,11 +144,14 @@ def _strategist(f, d):
 
 
 def _analyst(f, d):
-    lines = [f"- {f['n_windows']} windows of {config.WINDOW_SECONDS:.0f} s were analysed."]
+    lines = [f"- Engine: {f['engine']}.",
+             f"- {f['n_windows']} windows of {config.WINDOW_SECONDS:.0f} s were analysed; "
+             f"speed states (RPM centres): {f['speed_states_rpm_centres']}."]
     for t, r in f["per_thread"].items():
+        glob = (f", global z-score ignoring states {r['anomaly_rate_global_z']:.0%}"
+                if "anomaly_rate_global_z" in r else "")
         lines.append(f"- {t} ({r['method'].upper()}): {r['anomaly_rate_chosen']:.0%} of windows unusual "
-                     f"(z-score method {r['anomaly_rate_zscore']:.0%}, FFT method {r['anomaly_rate_fft']:.0%}, "
-                     f"global z-score ignoring states {r['anomaly_rate_global_z']:.0%}).")
+                     f"(z-score method {r['anomaly_rate_zscore']:.0%}, FFT method {r['anomaly_rate_fft']:.0%}{glob}).")
     lines.append(f"- Windows unusual on at least one thread: {f['anomaly_rate_any']:.0%}.")
     lines.append("\n**Conclusion:** see the decision step for what these rates mean for machine health.")
     return "\n".join(lines)

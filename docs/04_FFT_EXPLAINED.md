@@ -1,8 +1,8 @@
 # 04. The FFT code, explained line by line
 
-The brief: *"You can replace KNIME with scikit learn library and SciPy for FFT, but then you have to understand and explain the FFT code line-by-line."*
+The FFT runs **inside KNIME**, in the **Python Script** node of workflow `01_feature_engine` (component "Window Features"). KNIME's core node set has no FFT node, so the node runs NumPy's FFT on KNIME's own table. The code is `knime/scripts/fft_features.py`.
 
-This document covers `src/fft_analysis.py` completely. Every member of the group should be able to explain it without notes.
+This document explains that code completely. Every member of the group should be able to explain it without notes.
 
 ---
 
@@ -28,19 +28,26 @@ Because 31.7 Hz is far below 2048 Hz, there is no aliasing. (The UCI fan dataset
 
 ---
 
-## 4.2 Imports
+## 4.2 Imports and settings
 
 ```python
+import knime.scripting.io as knio
 import numpy as np
-from scipy.fft import rfft, rfftfreq
-from scipy.signal.windows import hann
+import pandas as pd
+
+FS = float(knio.flow_variables.get("sampling_rate", 4096))
+N = int(knio.flow_variables.get("window_samples", 8192))
+THREADS = ["Vibration_1", "Vibration_2", "Vibration_3"]
 ```
 
 | Line | Explanation |
 |---|---|
-| `import numpy as np` | NumPy handles arrays of numbers and fast maths on them. |
-| `from scipy.fft import rfft, rfftfreq` | `rfft` = FFT for **r**eal-valued signals (sensor readings are real numbers). It returns only the non-negative frequencies, because for real signals the negative half is a mirror image. `rfftfreq` gives the frequency in Hz of each value `rfft` returns. |
-| `from scipy.signal.windows import hann` | The Hann window, a bell-shaped curve used to taper the signal's edges (explained at line 4). |
+| `import knime.scripting.io as knio` | KNIME's bridge: gives the script the node's input tables, output tables and flow variables. |
+| `import numpy as np` | NumPy: fast maths on arrays, including `np.fft` (the FFT) and `np.hanning` (the Hann window). |
+| `import pandas as pd` | pandas: tables in Python; KNIME tables are converted to pandas and back. |
+| `FS = ...` | sampling rate (samples per second). Taken from a flow variable if one exists, otherwise 4096. |
+| `N = ...` | samples per window: 2 s x 4096 = 8192. |
+| `THREADS = ...` | the three sensor columns to analyse. |
 
 ---
 
@@ -50,9 +57,9 @@ from scipy.signal.windows import hann
 x = np.asarray(signal, dtype=float)          # 1
 n = len(x)                                   # 2
 x = x - x.mean()                             # 3
-w = hann(n)                                  # 4
-spectrum = rfft(x * w)                       # 5
-freqs = rfftfreq(n, d=1.0 / fs)              # 6
+w = np.hanning(n)                            # 4
+spectrum = np.fft.rfft(x * w)                # 5
+freqs = np.fft.rfftfreq(n, d=1.0 / fs)       # 6
 amps = 2.0 * np.abs(spectrum) / w.sum()      # 7
 amps[0] = amps[0] / 2.0                      # 8
 return freqs, amps
@@ -67,20 +74,20 @@ Number of samples in the window: 8192 for a 2-second window. Needed later for th
 **Line 3: `x = x - x.mean()`**
 Removes the average value (the "DC offset"). A sensor may read, say, +3 even at rest. That constant shows up as a huge spike at 0 Hz, which leaks into nearby bins and hides small peaks. Subtracting the mean puts the signal around zero, so 0 Hz is empty.
 
-**Line 4: `w = hann(n)`**
+**Line 4: `w = np.hanning(n)`**
 Creates the Hann window: 8192 weights shaped like a smooth hill, 0 at both ends and 1 in the middle.
 *Why?* The FFT assumes the window repeats forever. A 2-second cut almost never ends exactly where it started, so the "repeated" signal has a jump at the joins. That jump spreads energy into neighbouring frequencies. This is called **spectral leakage**, and it blurs the 1x peak. Fading the edges to zero removes the jump.
 
-**Line 5: `spectrum = rfft(x * w)`**
-Multiplies the signal by the window, sample by sample (the taper), then runs the FFT. The result is 4097 **complex numbers**, one per frequency. Each complex number holds two facts about that frequency: its **size** (magnitude) and its **timing** (phase). Only the size is needed here.
+**Line 5: `spectrum = np.fft.rfft(x * w)`**
+Multiplies the signal by the window, sample by sample (the taper), then runs the FFT. `rfft` = FFT for **r**eal-valued signals (sensor readings are real numbers): it returns only the non-negative frequencies, because for a real signal the negative half is a mirror image. The result is 4097 **complex numbers**, one per frequency. Each complex number holds two facts about that frequency: its **size** (magnitude) and its **timing** (phase). Only the size is needed here.
 
-**Line 6: `freqs = rfftfreq(n, d=1.0 / fs)`**
+**Line 6: `freqs = np.fft.rfftfreq(n, d=1.0 / fs)`**
 Builds the matching frequency axis. `d` is the time between samples (1/4096 s). The result is `[0, 0.5, 1.0, 1.5, ..., 2048]` Hz, so `freqs[k]` is the frequency of `spectrum[k]`.
 
 **Line 7: `amps = 2.0 * np.abs(spectrum) / w.sum()`**
 Turns the complex numbers into amplitudes in the sensor's own unit.
 - `np.abs(...)` takes the magnitude of each complex number (drops the phase).
-- `/ w.sum()` undoes the scaling of the FFT. The raw FFT value of a sine grows with the number of samples, and the Hann window also reduces the signal's average height (its weights sum to about n/2 = 4095.5 rather than n). Dividing by the sum of the weights corrects for both.
+- `/ w.sum()` undoes the scaling of the FFT. The raw FFT value of a sine grows with the number of samples, and the Hann window also reduces the signal's average height (its weights sum to about n/2, roughly 4096, rather than n). Dividing by the sum of the weights corrects for both.
 - `2.0 *`: a real sine wave's energy is split equally between a positive and a negative frequency. `rfft` keeps only the positive half, so it is doubled back.
 
 Result: a sine wave of amplitude A appears as a peak of height A. This was tested: a signal `0.5*sin(25 Hz) + 0.2*sin(50 Hz) + 3` gives 0.500 at 25 Hz, 0.200 at 50 Hz and 0 at 0 Hz.
@@ -127,41 +134,56 @@ This number is one of the two pieces of evidence the Strategy Advisor uses to de
 
 ---
 
-## 4.6 `window_fft_features(signal, rpm, fs)`
+## 4.6 The main part: one pass per window
 
 ```python
-freqs, amps = amplitude_spectrum(signal, fs)
-f_rot = rpm / 60.0
-return {
-    "f_rot_hz": f_rot,
-    "amp_1x": amplitude_at(freqs, amps, f_rot),
-    "amp_2x": amplitude_at(freqs, amps, 2 * f_rot),
-    "periodicity": periodicity(freqs, amps, f_rot),
-}
+df = knio.input_tables[0].to_pandas()
+rows = []
+for window_id, w in df.groupby("window_id"):
+    if len(w) < N:
+        continue
+    f_rot = w["Measured_RPM"].mean() / 60.0
+    row = {"window_id": int(window_id)}
+    for t in THREADS:
+        freqs, amps = amplitude_spectrum(w[t].to_numpy(), FS)
+        row[f"{t}_amp_1x"] = amplitude_at(freqs, amps, f_rot)
+        row[f"{t}_amp_2x"] = amplitude_at(freqs, amps, 2 * f_rot)
+        row[f"{t}_periodicity"] = periodicity(freqs, amps, f_rot)
+    rows.append(row)
+out = pd.DataFrame(rows)
+out["window_id"] = out["window_id"].astype("int32")
+knio.output_tables[0] = knio.Table.from_pandas(out)
 ```
 
 | Line | Explanation |
 |---|---|
-| `amplitude_spectrum(...)` | the spectrum of this window |
-| `f_rot = rpm / 60.0` | revolutions per minute to revolutions per second, which is Hz. Uses the measured RPM, so the code always looks in the right place even though the speed changes. |
-| `amp_1x` | height of the once-per-turn peak: **the unbalance indicator** |
-| `amp_2x` | twice-per-turn peak (misalignment or looseness would raise it); used as a model feature |
-| `periodicity` | how rhythmic the window is |
-
----
+| `df = knio.input_tables[0].to_pandas()` | takes the KNIME table arriving at the node (all readings, each tagged with `window_id` by the Math Formula node) as a pandas table |
+| `for window_id, w in df.groupby("window_id")` | loops over the 2-second windows; `w` holds the 8192 readings of one window |
+| `if len(w) < N: continue` | skips the incomplete last window |
+| `f_rot = ... / 60.0` | average RPM of the window divided by 60 = rotation frequency in Hz. Using the measured speed means the code always looks in the right place, even though the speed changes |
+| `for t in THREADS` | repeats the analysis for each sensor thread |
+| `amplitude_spectrum(...)` | the spectrum of this thread in this window |
+| `_amp_1x` | height of the once-per-turn peak: **the unbalance indicator** |
+| `_amp_2x` | twice-per-turn peak (misalignment or looseness would raise it); a model feature |
+| `_periodicity` | how rhythmic the window is; evidence for the strategy decision |
+| `out = pd.DataFrame(rows)` | one row per window |
+| `astype("int32")` | makes `window_id` a KNIME integer, matching the GroupBy branch so the Joiner can match them |
+| `knio.output_tables[0] = ...` | hands the table back to KNIME as the node's output |
 
 ## 4.7 How the FFT result becomes a decision
 
-1. `windowing.py` calls `window_fft_features` for every 2-second window and every thread.
-2. `zscore_analysis.py` compares each window's `amp_1x` with healthy windows **of the same speed state**: z = (amp_1x - mean_healthy) / std_healthy.
-3. A window with z > 3 is flagged.
+1. In KNIME `01_feature_engine`, the Joiner combines these FFT features with the per-window speed and RMS from the GroupBy node.
+2. In KNIME `02_analysis_engine`, the Math Formula nodes compute z = (amp_1x - mean_healthy) / std_healthy, using healthy windows **of the same speed state** (from k-Means).
+3. The Rule Engine flags a window when z > 3 **if the Strategy Advisor chose FFT for that thread** (`control.csv`).
 4. The share of flagged windows goes to the Jev decision model, which returns P(unbalanced) and severity.
 
 ## 4.8 Try it yourself (good for the viva)
 
+Paste into any Python (the functions are the same as in `knime/scripts/fft_features.py`; this copy runs outside KNIME):
+
 ```python
 import numpy as np
-from src.fft_analysis import amplitude_spectrum, amplitude_at
+from reference_python.fft_analysis import amplitude_spectrum, amplitude_at
 fs = 4096
 t = np.arange(8192) / fs                          # 2 seconds of time stamps
 x = 0.5*np.sin(2*np.pi*25*t) + 0.2*np.sin(2*np.pi*50*t) + 3

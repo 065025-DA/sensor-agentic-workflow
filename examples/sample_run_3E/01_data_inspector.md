@@ -1,67 +1,60 @@
 # 01. Data Inspector
 
 *Role:* Sensor data quality inspector  
-*Written:* 2026-12-06 19:54:41
+*Written:* 2026-12-06 20:36:45
 
 ## 1. Facts computed by Python
 
 ```json
 {
+  "engine": "SIMULATED (Python stand-in, not KNIME - testing only)",
   "input": {
     "file": "3E.csv",
-    "rows": 983040,
-    "duration_seconds": 240.0,
-    "sampling_rate_hz": 4096,
-    "rpm_min": 1046.0,
-    "rpm_max": 1913.9,
-    "rows_dropped_missing": 0,
+    "windows": 120,
+    "minutes_analysed": 4.0,
+    "rpm_min": 1060.0,
+    "rpm_max": 1900.0,
+    "missing_values": 0,
     "threads": {
       "Vibration_1": {
-        "mean": -8e-05,
-        "std": 0.03811,
-        "min": -0.18353,
-        "max": 0.20464
+        "rms_mean": 0.03731,
+        "rms_max": 0.05055,
+        "amp_1x_mean": 0.0274
       },
       "Vibration_2": {
-        "mean": 2e-05,
-        "std": 0.03448,
-        "min": -0.20592,
-        "max": 0.19906
+        "rms_mean": 0.03394,
+        "rms_max": 0.04456,
+        "amp_1x_mean": 0.01917
       },
       "Vibration_3": {
-        "mean": 1e-05,
-        "std": 0.03194,
-        "min": -0.15778,
-        "max": 0.17602
+        "rms_mean": 0.03156,
+        "rms_max": 0.04024,
+        "amp_1x_mean": 0.01093
       }
     }
   },
   "baseline": {
     "file": "0E.csv",
-    "rows": 983040,
-    "duration_seconds": 240.0,
-    "sampling_rate_hz": 4096,
-    "rpm_min": 1048.3,
-    "rpm_max": 1912.5,
-    "rows_dropped_missing": 0,
+    "windows": 120,
+    "minutes_analysed": 4.0,
+    "rpm_min": 1059.9,
+    "rpm_max": 1900.1,
+    "missing_values": 0,
     "threads": {
       "Vibration_1": {
-        "mean": 2e-05,
-        "std": 0.0319,
-        "min": -0.16916,
-        "max": 0.18369
+        "rms_mean": 0.03153,
+        "rms_max": 0.03979,
+        "amp_1x_mean": 0.00956
       },
       "Vibration_2": {
-        "mean": 2e-05,
-        "std": 0.03126,
-        "min": -0.15886,
-        "max": 0.18763
+        "rms_mean": 0.03092,
+        "rms_max": 0.03899,
+        "amp_1x_mean": 0.00663
       },
       "Vibration_3": {
-        "mean": 2e-05,
-        "std": 0.03086,
-        "min": -0.17964,
-        "max": 0.17549
+        "rms_mean": 0.03054,
+        "rms_max": 0.03813,
+        "amp_1x_mean": 0.00387
       }
     }
   }
@@ -70,18 +63,19 @@
 
 ## 2. Decision
 
-Data accepted for analysis (no blocking quality problems).
+KNIME feature tables accepted for analysis (SIMULATED (Python stand-in, not KNIME - testing only)).
 
 ## 3. Agent's explanation
 
 *(offline mode: template explanation, no LLM)*
 
-- File **3E.csv** holds 983,040 rows (240.0 s) sampled at 4096 Hz.
-- Speed ranged from 1046.0 to 1913.9 RPM, so the machine passed through several operating states.
-- Rows dropped for missing values: 0.
-- Healthy reference file: **0E.csv**.
-- Vibration_1: std 0.03811 (spread of the vibration values).
-- Vibration_2: std 0.03448 (spread of the vibration values).
-- Vibration_3: std 0.03194 (spread of the vibration values).
+- Engine: SIMULATED (Python stand-in, not KNIME - testing only).
+- KNIME turned **3E.csv** into 120 windows (4.0 minutes of data, 2 s per window).
+- Speed ranged from 1060.0 to 1900.0 RPM, so the machine passed through several operating states.
+- Missing values in the feature table: 0.
+- Healthy reference: **0E.csv** (120 windows).
+- Vibration_1: average RMS 0.03731, average 1x amplitude 0.0274.
+- Vibration_2: average RMS 0.03394, average 1x amplitude 0.01917.
+- Vibration_3: average RMS 0.03156, average 1x amplitude 0.01093.
 
-**Conclusion:** data is complete and ready for analysis.
+**Conclusion:** data is complete and ready for the strategy decision.

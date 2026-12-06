@@ -2,7 +2,9 @@
 
 Written for someone who has never run a project like this. Follow the phases in order. Each phase ends with a **check** so you know it worked before moving on.
 
-Commands are given for **Windows (PowerShell)** and **Mac/Linux**. Where only one command is shown, it is the same on both.
+Commands are shown for **Windows (PowerShell)**; Mac differences are noted.
+
+**Deadline plan (submission on 8 December):** phases 0 to 3 on the evening of day 1, phases 4 to 8 on day 2, report and viva practice on the morning of 8 December. See `docs/12_TEAM_PLAN.md` for who does what.
 
 ---
 
@@ -10,18 +12,20 @@ Commands are given for **Windows (PowerShell)** and **Mac/Linux**. Where only on
 
 | Tool | Why | Get it |
 |---|---|---|
-| Python 3.11 | runs all the code | https://www.python.org/downloads/ (Windows: tick **"Add Python to PATH"** during install) |
-| Git | downloads and uploads the repo | https://git-scm.com/downloads |
-| VS Code | edit and read code | https://code.visualstudio.com |
-| Ollama (version 0.35 or newer) | runs the AI models free on your laptop | https://ollama.com/download |
-| Node.js (LTS) | needed to run n8n | https://nodejs.org |
+| Python 3.11 | runs the agents | https://www.python.org/downloads/ (Windows: tick **"Add Python to PATH"**) |
+| KNIME Analytics Platform 5.x | the data-processing and modelling engine | https://www.knime.com/downloads |
+| Git | download and upload the repo | https://git-scm.com/downloads |
+| Ollama (0.35 or newer) | runs the AI models free on your laptop | https://ollama.com/download |
+| Node.js (LTS) | runs n8n | https://nodejs.org |
 
-**Check:** open a new terminal and run
+In KNIME: **Menu (☰) → Install extensions → "KNIME Python Integration"** → install → restart KNIME.
+
+**Check** in a new terminal:
 
 ```bash
-python --version      # Python 3.11.x   (Mac: python3 --version)
+python --version      # 3.11.x   (Mac: python3 --version)
 git --version
-ollama --version      # must be 0.35 or higher
+ollama --version      # 0.35 or higher
 node --version
 ```
 
@@ -29,160 +33,132 @@ node --version
 
 ## Phase 1. Get the project (5 minutes)
 
+Clone into `C:\` so the KNIME file paths stay short and identical on every laptop:
+
 ```bash
+cd C:\
 git clone https://github.com/065008gif/sensor-agentic-workflow.git
 cd sensor-agentic-workflow
-```
-
-Create a private Python environment so the project's libraries don't clash with others:
-
-```bash
-# Windows
 python -m venv .venv
-.venv\Scripts\activate
-
-# Mac/Linux
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Your prompt now starts with `(.venv)`. Do this `activate` step every time you open a new terminal for the project.
-
-```bash
+.venv\Scripts\activate            # Mac: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Check:** `python -c "import crewai, scipy, sklearn; print('ok')"` prints `ok`.
+Activate the environment (`.venv\Scripts\activate`) every time you open a new terminal for the project.
+
+**Check:** `python -c "import crewai, pandas; print('ok')"` prints `ok`.
 
 ---
 
 ## Phase 2. Get the data (10 minutes)
 
-1. Open https://www.kaggle.com/datasets/jishnukoliyadan/vibration-analysis-on-rotating-shaft and sign in (free account).
-2. Click **Download**. Unzip.
-3. Copy **only** `0E.csv, 1E.csv, 2E.csv, 3E.csv, 4E.csv` into `data/raw/`.
-
-Skip the `D` files: they are about 107 minutes each and not needed.
+1. https://www.kaggle.com/datasets/jishnukoliyadan/vibration-analysis-on-rotating-shaft → sign in → **Download** → unzip.
+2. Copy **only** `0E.csv, 1E.csv, 2E.csv, 3E.csv, 4E.csv` into `data/raw/`.
 
 **Check:** `python main.py check` lists the five CSV files.
 
-> Laptop has only 8 GB RAM? Add `--max-seconds 600` to the commands below to use the first 10 minutes of each file.
+---
+
+## Phase 3. Get the AI models (15 minutes, mostly downloading)
+
+```bash
+ollama pull llama3.2      # text model: the crewAI agents write explanations with it
+ollama pull nimble        # Jev-style decision model (about 8 GB RAM)
+```
+
+Weak laptop? `ollama pull tev1:0.8b` and put `JEV_MODEL=tev1:0.8b` in `.env`.
+
+**Check:** `python main.py check` shows `ready` for the crewAI LLM and the Jev model. (If not, the project still runs: decisions use the documented rules and each log says so.)
 
 ---
 
-## Phase 3. Get the AI models (15 minutes, mostly download time)
+## Phase 4. Build the three KNIME workflows (about 1.5 hours, together)
 
-```bash
-ollama pull llama3.2      # text model: the crewAI agents use it to write explanations
-ollama pull nimble        # Jev-style decision model (about 8 GB RAM needed)
-```
+Follow **`docs/13_KNIME_BUILD_GUIDE.md`** exactly. Build on the small synthetic files first (`python main.py make-sample`) so every test run takes seconds. Order:
 
-Weak laptop? Use the small decision model instead:
+1. `01_feature_engine`
+2. `03_model_training`
+3. `02_analysis_engine`
 
-```bash
-ollama pull tev1:0.8b
-```
+Then export each one (`knime/workflows/*.knwf`) and push to GitHub so the other two members can import them instead of building again.
 
-and create a file called `.env` in the project folder containing the line `JEV_MODEL=tev1:0.8b`.
-
-**Check:** `python main.py check` shows `ready` for both the crewAI LLM and the Jev model.
-
-> If either shows `NOT reachable`, the project still runs: agents use templates and decisions use the documented rules. Each .md file says which was used. For the final submission, try to have both `ready`.
+**Check:** each workflow executes with every node green and writes its output files into `knime_io/`.
 
 ---
 
-## Phase 4. Understand the data before modelling (1 to 2 hours, do this as a team)
+## Phase 5. Connect Python to KNIME (10 minutes)
 
-The professor's core rule is to analyse first, then build. Open the files and look:
+Copy `.env.example` to `.env` and set:
 
-1. Open `examples/sample_run_3E/00_run_summary.md` to see what the finished system produces.
-2. Read `docs/03_DATASET.md` and `docs/05_ZSCORE_AND_STATES_EXPLAINED.md`.
-3. Run one file quickly on 5 minutes of data:
-
-```bash
-python main.py run --input data/raw/0E.csv --max-seconds 300
+```
+KNIME_EXECUTABLE=C:\Program Files\KNIME\knime.exe
+KNIME_WORKFLOWS_DIR=C:\Users\<your name>\knime-workspace\sensor_project
 ```
 
-4. Open the new folder in `runs/` and look at `states.png` (speed changes over time) and `spectrum_comparison.png` (the 1x peak).
+**Check:** `python main.py check` shows **found** for the KNIME program and all three workflows.
 
-Note in your group's notes: the RPM range, how speed changes over time, and whether the 1x peak is visible. These observations go into the report's "Data understanding" section.
+Quick end-to-end test on sample data:
+
+```bash
+python main.py train-model --folder data/sample
+python main.py run --input data/sample/3E.csv --offline
+```
+
+If batch mode misbehaves, add `--knime-mode manual`: Python tells you which workflow to execute in the KNIME window and waits for Enter.
 
 ---
 
-## Phase 5. Build the model (10 minutes)
+## Phase 6. Look at the real data before trusting results (1 hour, together)
+
+The professor's rule is to analyse first, then build. Run the feature engine on the real files:
 
 ```bash
-python main.py train-model
+python main.py train-model        # runs 01 on 0E..4E, then 03 (Random Forest)
 ```
 
-This trains the Random Forest that predicts unbalance level 0 to 4 and writes `models/severity_model_report.md` (accuracy, confusion matrix, most important features). Copy those numbers into the report.
+In KNIME, open `01_feature_engine`, look at the Line Plot of `Vibration_1_amp_1x` and `rpm_mean`, and open `knime_io/features_level_0.csv` and `features_level_4.csv`. Note for the report:
+- the RPM range and how speed changes over time,
+- whether the 1x amplitude is visibly higher in 4E than in 0E at similar speeds,
+- the Random Forest accuracy and confusion matrix (`knime_io/severity_model_report.md` and the Scorer view).
 
 ---
 
-## Phase 6. Run the full agentic workflow (20 minutes)
-
-One file:
+## Phase 7. Full agentic runs (30 minutes)
 
 ```bash
-python main.py run --input data/raw/3E.csv
-```
-
-All five files with a comparison against the truth:
-
-```bash
-python main.py batch
+python main.py run --input data/raw/3E.csv        # one file, agents + KNIME + Jev
+python main.py batch                              # 0E..4E + runs/batch_results.md
 ```
 
 **Check:**
-- `runs/` holds one time-stamped folder per run, each with `00_run_summary.md` and the five agent files `01` to `05`.
-- `runs/batch_results.md` shows, for each file, the true level next to the system's decision.
+- each run folder in `runs/` has `00_run_summary.md` and the five agent files `01` to `05`;
+- `runs/batch_results.md` shows the true level next to the system's decision;
 - `runs/actions_log.csv` lists every action.
 
-**What good results look like:** `0E` gives NORMAL, while `3E` and `4E` give WATCH or CRITICAL. If `0E` is not NORMAL or the levels are mixed up, read `docs/05_ZSCORE_AND_STATES_EXPLAINED.md` section "Tuning" before changing anything, and write down what you changed and why.
+**Good results:** 0E gives NORMAL, while 3E and 4E give WATCH or CRITICAL. If 0E is not NORMAL, read `docs/05_ZSCORE_AND_STATES_EXPLAINED.md` section "Tuning", change one setting, re-run, and note the change for the report.
 
 ---
 
-## Phase 7. Automate with n8n (30 minutes)
+## Phase 8. Automate with n8n (30 minutes)
 
-Terminal 1, start the Python API:
-
-```bash
-python api.py
-```
-
-Terminal 2, start n8n:
-
-```bash
-npx n8n
-```
-
-Open http://localhost:5678, then import `n8n/sensor_workflow.json`. Full instructions, including Docker, are in `docs/07_N8N_SETUP.md`.
-
-**Check:** clicking **Execute workflow** creates a new `runs/` folder and the IF branch matches the action level.
-
-Take screenshots of the n8n canvas and of an execution for the report.
+Terminal 1: `python api.py`. Terminal 2: `npx n8n`. Open http://localhost:5678 and import `n8n/sensor_workflow.json` (details in `docs/07_N8N_SETUP.md`). Execute it once with `0E.csv` and once with `4E.csv`, and take screenshots.
 
 ---
 
-## Phase 8. Push your results to GitHub
-
-`runs/` and `models/` are ignored by git because they change every run. Copy the final evidence into the tracked `results/` folder:
+## Phase 9. Save results, report, viva
 
 ```bash
 mkdir results
-# copy the best run folders, runs/batch_results.md and models/severity_model_report.md into results/
-git add .
-git commit -m "Add results from real dataset"
+# copy: runs/batch_results.md, one run folder per action level, knime_io/severity_model_report.md
+git add results knime/workflows
+git commit -m "Add KNIME workflows and results on real data"
 git push
 ```
 
----
-
-## Phase 9. Report and viva
-
-1. Fill in `docs/11_REPORT_TEMPLATE.md` using your results. It is written in impersonal past tense, as required.
-2. Tick every line of `docs/09_REQUIREMENTS_CHECKLIST.md`.
-3. Each member practises `docs/10_VIVA_PREP.md`. Everyone must be able to explain `src/fft_analysis.py` line by line (`docs/04_FFT_EXPLAINED.md`).
+Then:
+1. write the report from `docs/11_REPORT_TEMPLATE.md` (impersonal past tense);
+2. tick every line in `docs/09_REQUIREMENTS_CHECKLIST.md`;
+3. practise `docs/10_VIVA_PREP.md`. Everyone must be able to explain the FFT script and the KNIME nodes.
 
 ---
 
@@ -190,9 +166,12 @@ git push
 
 | Problem | Fix |
 |---|---|
-| `python` not found (Windows) | reinstall Python with "Add to PATH" ticked, or use `py` instead of `python` |
-| `MemoryError` / laptop freezes | add `--max-seconds 600` |
-| `NOT reachable` for the LLM or Jev | start the Ollama app; run `ollama list` to confirm the models are pulled |
-| crewAI step is very slow | normal on CPU (about 1 to 2 min per agent). Use `--offline` for quick tests |
+| `python` not found (Windows) | reinstall Python with "Add to PATH", or use `py` |
+| Python Script node error "no module knime" / environment | KNIME preferences → Python → select **Bundled** environment |
+| Joiner finds no matches | `window_id` must be an integer on both sides (Math Formula "Convert to Int" ticked) |
+| Rule Engine does not see `method_1` | connect the red variable port from Table Row to Variable |
+| Model Reader fails in 02 | run `03_model_training` first (`python main.py train-model`) |
+| Batch run: "did not produce fresh ... files" | open `knime_io/<workflow>_batch.log`; check `KNIME_WORKFLOWS_DIR`; or use `--knime-mode manual` |
+| KNIME slow / out of memory on real files | in the KNIME install folder, edit `knime.ini` and raise `-Xmx` (e.g. `-Xmx8g`), then restart KNIME |
+| `NOT reachable` for the LLM or Jev | start the Ollama app; `ollama list` |
 | n8n cannot reach the API | n8n in Docker must use `http://host.docker.internal:5000/run` |
-| `ModuleNotFoundError` | the virtual environment is not active: run the `activate` command again |

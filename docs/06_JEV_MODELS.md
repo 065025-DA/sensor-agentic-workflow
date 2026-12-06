@@ -17,8 +17,8 @@ The original Jev is hosted by TypeSafe and closed. Ollama (version 0.35 and late
 
 | Step | State given to Jev | Question | Type | Used for |
 |---|---|---|---|---|
-| 2. Strategy | evidence text for one thread (periodicity, speed dependence) | `method`: zscore or fft | choice | which analysis each thread gets |
-| 4. Decision | anomaly rates per thread, state counts, Random Forest level | `operating_state` | choice | report the state separately from health |
+| 2. Strategy | evidence text for one thread (periodicity, speed dependence, from KNIME features) | `method`: zscore or fft | choice | written to `control.csv`; KNIME's Rule Engine applies it |
+| 4. Decision | KNIME's anomaly rates per thread, state counts, KNIME Random Forest level | `operating_state` | choice | report the state separately from health |
 | 4. Decision | same | `unbalanced` | noul | P(unbalanced), drives the action thresholds |
 | 4. Decision | same | `severity`: none / slight / moderate / high / severe | score | WATCH vs CRITICAL |
 

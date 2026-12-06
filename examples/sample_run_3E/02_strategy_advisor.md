@@ -1,17 +1,12 @@
 # 02. Strategy Advisor
 
 *Role:* Signal analysis strategist  
-*Written:* 2026-12-06 19:54:41
+*Written:* 2026-12-06 20:36:45
 
 ## 1. Facts computed by Python
 
 ```json
 {
-  "speed_states_rpm_centres": {
-    "low_speed": 1195.0,
-    "medium_speed": 1480.0,
-    "high_speed": 1779.4
-  },
   "evidence": {
     "Vibration_1": {
       "periodicity": 0.074,
@@ -35,6 +30,15 @@
     "Vibration_1": "rule fallback: overall vibration level depends strongly on speed",
     "Vibration_2": "rule fallback: overall vibration level depends strongly on speed",
     "Vibration_3": "rule fallback: overall vibration level depends strongly on speed"
+  },
+  "control_csv": {
+    "method_1": "fft",
+    "method_2": "fft",
+    "method_3": "fft",
+    "z_threshold": 3.0,
+    "window_samples": 8192,
+    "skip_samples": 40960,
+    "sampling_rate": 4096
   }
 }
 ```
@@ -44,6 +48,8 @@
 - **Vibration_1 -> FFT** (decided by rule fallback: overall vibration level depends strongly on speed)
 - **Vibration_2 -> FFT** (decided by rule fallback: overall vibration level depends strongly on speed)
 - **Vibration_3 -> FFT** (decided by rule fallback: overall vibration level depends strongly on speed)
+
+Written to `knime_io/control.csv` for KNIME: `{'method_1': 'fft', 'method_2': 'fft', 'method_3': 'fft', 'z_threshold': 3.0, 'window_samples': 8192, 'skip_samples': 40960, 'sampling_rate': 4096}`
 
 ## 3. Agent's explanation
 

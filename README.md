@@ -1,8 +1,13 @@
-# Agentic Sensor-Data Workflow: rotating shaft unbalance detection
+# Agentic Sensor-Data Workflow with KNIME: rotating shaft unbalance detection
 
-An agentic workflow that **takes sensor data, examines it, decides how to analyse it (z-score or FFT), runs the analysis, decides what the result means, and acts on it**. Every agent writes its reasoning to a Markdown file in a time-stamped folder.
+An agentic workflow in which **crewAI agents examine sensor data, decide how it should be analysed (z-score or FFT), steer KNIME to do that analysis and build the model, decide what the result means, and act on it**. n8n automates the whole run, and every agent writes its reasoning to a Markdown file in a time-stamped folder.
 
-Built with **crewAI** (agents), **n8n** (automation), **SciPy + scikit-learn** (in place of KNIME, as the brief allows) and a **Jev-style decision model** served by Ollama.
+| Part of the brief | Tool used |
+|---|---|
+| data-processing and model-development engine | **KNIME Analytics Platform** (3 workflows) |
+| agents | **crewAI** |
+| automation | **n8n** |
+| decisions with probabilities | **Jev-style decision model** (Ollama) |
 
 > Group project, Agentic AI / Sensor Data. Group of three.
 
@@ -16,27 +21,39 @@ A motor drives a shaft. If the shaft carries extra weight on one side (an **unba
 
 ```mermaid
 flowchart TD
-    N8N["n8n<br/>manual or hourly trigger"] -->|POST /run| API["api.py (Flask)"]
-    API --> P["pipeline.py"]
-    P --> A1["1. Data Inspector agent<br/>load, check, profile"]
-    A1 --> A2["2. Strategy Advisor agent<br/>speed states (KMeans) + evidence<br/>Jev decides: z-score or FFT per thread"]
-    A2 --> A3["3. Signal Analyst agent<br/>z-score / FFT vs healthy baseline<br/>of the SAME speed state"]
-    A3 --> A4["4. Decision Maker agent<br/>Jev: state, P(unbalanced), severity<br/>+ Random Forest severity model"]
-    A4 --> A5["5. Action Officer agent<br/>NORMAL / WATCH / CRITICAL<br/>ticket + action log"]
-    A5 -->|decision JSON| N8N2["n8n IF nodes<br/>alert / notice / log"]
-    A1 & A2 & A3 & A4 & A5 -.->|one .md each| RUN["runs/YYYY-MM-DD_HH-MM-SS/"]
+    N8N["n8n: manual or hourly trigger"] -->|POST /run| API["api.py (Flask)"]
+    API --> A1
+    subgraph Agents["crewAI agents (Python)"]
+      A1["1. Data Inspector"] --> A2["2. Strategy Advisor<br/>Jev decides z-score or FFT per thread<br/>writes control.csv"]
+      A2 --> A3["3. Signal Analyst"]
+      A3 --> A4["4. Decision Maker<br/>Jev: state, P(unbalanced), severity"]
+      A4 --> A5["5. Action Officer<br/>NORMAL / WATCH / CRITICAL"]
+    end
+    subgraph KNIME["KNIME engine (batch mode)"]
+      K1["01_feature_engine<br/>windows, RMS (GroupBy), FFT (Python Script node)"]
+      K2["02_analysis_engine<br/>k-Means states, z-scores per state,<br/>Rule Engine flags using control.csv,<br/>Random Forest prediction"]
+      K3["03_model_training<br/>Random Forest Learner / Scorer"]
+    end
+    A1 -->|runs| K1
+    K1 -->|features| A1
+    A2 -->|control.csv| K2
+    A3 -->|runs| K2
+    K2 -->|window_results| A3
+    K3 -.->|model| K2
+    A5 -->|decision JSON| N8N2["n8n IF nodes: alert / notice / log"]
+    Agents -.->|one .md per agent| RUN["runs/YYYY-MM-DD_HH-MM-SS/"]
 ```
 
 **Who does what**
 
 | Layer | Tool | Job |
 |---|---|---|
-| Compute | Python, SciPy, scikit-learn | exact, reproducible numbers (FFT, z-scores, KMeans, Random Forest) |
+| Compute | **KNIME** | read, filter, window, RMS, FFT, k-Means states, z-scores, flags, Random Forest |
 | Decide | Jev-style decision model (`nimble` / `tev1` in Ollama) | typed answers with probabilities: "z-score or FFT?", "unbalanced?", "how severe?" |
-| Explain | crewAI agents (text LLM, e.g. `llama3.2`) | turn facts and decisions into readable reasoning, one .md per agent |
-| Automate | n8n | triggers runs, routes the result to an alert, notice or log |
+| Explain and steer | crewAI agents | examine KNIME's output, write `control.csv` to guide KNIME, explain every step in a .md file |
+| Automate | n8n | starts runs, routes the result to an alert, notice or log |
 
-If Ollama is not running, every decision falls back to a documented rule and every agent to a template, so a demo never breaks. Each .md file says which source made the decision.
+**How the agents guide KNIME:** the Strategy Advisor writes its decision (z-score or FFT per sensor thread) into `knime_io/control.csv`. KNIME reads it (Table Row to Variable), and its Rule Engine nodes flag windows with the chosen method. Python starts KNIME headless (batch mode) and waits for its output files.
 
 Details: [docs/02_ARCHITECTURE.md](docs/02_ARCHITECTURE.md)
 
@@ -50,67 +67,67 @@ Five evaluation files, `0E.csv` (no unbalance) to `4E.csv` (strongest), each abo
 
 ## 4. Quick start
 
-```bash
-git clone https://github.com/065008gif/sensor-agentic-workflow.git
-cd sensor-agentic-workflow
-python -m venv .venv
-# Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-
-# put 0E.csv ... 4E.csv in data/raw/  (see data/raw/README.md)
-
-ollama pull llama3.2        # text model for the agents
-ollama pull nimble          # Jev-style decision model (small laptop: tev1:0.8b)
-
-python main.py check                          # is everything ready?
-python main.py train-model                    # Random Forest severity model
-python main.py run --input data/raw/3E.csv    # one full agentic run
-python main.py batch                          # all five files + comparison table
-```
-
-No data yet? `python main.py make-sample` creates small **synthetic** test files in `data/sample/` (for testing code only).
+1. Install Python 3.11, KNIME 5.x (with the KNIME Python Integration extension), Ollama and Node.js.
+2. Clone and install:
+   ```bash
+   git clone https://github.com/065008gif/sensor-agentic-workflow.git
+   cd sensor-agentic-workflow
+   python -m venv .venv
+   # Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+3. Put `0E.csv` ... `4E.csv` in `data/raw/`.
+4. Build the three KNIME workflows: **[docs/13_KNIME_BUILD_GUIDE.md](docs/13_KNIME_BUILD_GUIDE.md)**.
+5. Copy `.env.example` to `.env` and set `KNIME_EXECUTABLE` and `KNIME_WORKFLOWS_DIR`.
+6. Run:
+   ```bash
+   ollama pull llama3.2 && ollama pull nimble
+   python main.py check
+   python main.py train-model                    # KNIME builds the Random Forest
+   python main.py run --input data/raw/3E.csv    # one full agentic run
+   python main.py batch                          # all five files + truth comparison
+   ```
 
 Full beginner walkthrough: **[docs/01_STEP_BY_STEP_GUIDE.md](docs/01_STEP_BY_STEP_GUIDE.md)**
 
 ## 5. What one run produces
 
 ```
-runs/2026-12-06_19-47-25/
+runs/2026-12-07_10-15-02/
   00_run_summary.md          overview + links + plots
   01_data_inspector.md       facts | decision | agent explanation
-  02_strategy_advisor.md     z-score or FFT, per thread, and who decided
-  03_signal_analyst.md       anomaly rates: chosen method vs the others
+  02_strategy_advisor.md     z-score or FFT per thread, who decided, control.csv sent to KNIME
+  03_signal_analyst.md       KNIME's anomaly rates: chosen method vs the other
   04_decision_maker.md       state, P(unbalanced), severity
   05_action_officer.md       action taken
   MAINTENANCE_TICKET_*.md    only for WATCH / CRITICAL
+  control.csv                the instructions KNIME received
+  window_results.csv         KNIME's per-window results
   decision.json              what n8n receives
-  features.csv               every window's numbers
-  spectrum_comparison.png, zscore_timeline.png, states.png
+  zscore_timeline.png, states.png
 ```
 
-A complete example (made with synthetic data) is in [examples/sample_run_3E](examples/sample_run_3E/00_run_summary.md).
+An example of the format is in [examples/sample_run_3E](examples/sample_run_3E/00_run_summary.md) (made with synthetic data and the KNIME simulator, for illustration only).
 
-## 6. Code map
+## 6. Code and workflow map
 
-| Module | What it does |
+| Item | What it does |
 |---|---|
+| `knime/workflows/*.knwf` | the three exported KNIME workflows (added after building) |
+| `knime/scripts/fft_features.py` | FFT code inside KNIME's Python Script node, explained line by line in [docs/04](docs/04_FFT_EXPLAINED.md) |
 | `config.py` | every setting in one place |
-| `main.py` | command line: check, run, batch, train-model, make-sample |
+| `main.py` | command line: check, train-model, run, batch, make-sample |
 | `api.py` | Flask API that n8n calls |
-| `src/data_loader.py` | read and check a CSV, profile it |
-| `src/windowing.py` | 2-second windows + features per window |
-| `src/fft_analysis.py` | the FFT (explained line by line in [docs/04_FFT_EXPLAINED.md](docs/04_FFT_EXPLAINED.md)) |
-| `src/states.py` | KMeans speed states (low / medium / high) |
-| `src/zscore_analysis.py` | state-aware and global z-scores |
+| `src/knime_runner.py` | copies inputs, writes `control.csv`, runs KNIME (batch / manual), reads outputs |
 | `src/strategy.py` | evidence for "z-score or FFT?" |
 | `src/jev_client.py` | Jev decision model questions and answers |
-| `src/severity_model.py` | Random Forest severity model |
 | `src/agents.py` | the five crewAI agents |
 | `src/actions.py` | NORMAL / WATCH / CRITICAL actions |
 | `src/report_writer.py` | time-stamped run folder, one .md per agent |
-| `src/plots.py` | report figures |
+| `src/plots.py` | report figures from KNIME's results |
 | `src/pipeline.py` | runs the five steps in order |
 | `n8n/sensor_workflow.json` | n8n workflow to import |
+| `reference_python/`, `tests/` | testing only: a Python copy of the KNIME logic, used to test the agents without KNIME |
 
 Every module is described in [docs/08_MODULE_GUIDE.md](docs/08_MODULE_GUIDE.md).
 
@@ -125,8 +142,9 @@ Every module is described in [docs/08_MODULE_GUIDE.md](docs/08_MODULE_GUIDE.md).
 | [05 Z-score and states](docs/05_ZSCORE_AND_STATES_EXPLAINED.md) | z-score, speed states, why both matter |
 | [06 Jev models](docs/06_JEV_MODELS.md) | how Jev models are used |
 | [07 n8n setup](docs/07_N8N_SETUP.md) | automation |
-| [08 Module guide](docs/08_MODULE_GUIDE.md) | every Python module described |
-| [09 Requirements checklist](docs/09_REQUIREMENTS_CHECKLIST.md) | every brief requirement mapped to the code |
+| [08 Module guide](docs/08_MODULE_GUIDE.md) | every module and KNIME workflow described |
+| [09 Requirements checklist](docs/09_REQUIREMENTS_CHECKLIST.md) | every brief requirement mapped to evidence |
 | [10 Viva preparation](docs/10_VIVA_PREP.md) | likely questions and answers |
 | [11 Report template](docs/11_REPORT_TEMPLATE.md) | Moodle report skeleton |
-| [12 Team plan](docs/12_TEAM_PLAN.md) | split of work for three members |
+| [12 Team plan](docs/12_TEAM_PLAN.md) | split of work and the 2-day schedule |
+| [13 KNIME build guide](docs/13_KNIME_BUILD_GUIDE.md) | node-by-node instructions for the three workflows |

@@ -1,80 +1,70 @@
-# 08. Module guide: every Python module described
+# 08. Module guide: every workflow and Python module described
 
 The brief: *"your code must be explainable, simple, modular and well-commented. Each python-module must be properly described."*
 
-Each module also starts with a docstring stating its purpose, inputs and outputs.
+## A. KNIME workflows (the engine)
 
-## Entry points
+Node-by-node build instructions: `docs/13_KNIME_BUILD_GUIDE.md`. Exported files: `knime/workflows/`.
+
+### `01_feature_engine`
+Turns raw readings into one row per 2-second window. Component **Window Features** (used for both input and baseline): Column Filter → Row Filter (drop 10 s start-up) → Math Formula (`window_id`) → GroupBy (mean/std RPM, std per thread = RMS) → Column Renamer → Row Filter (complete windows) ∥ Python Script (FFT) → Joiner → Column Filter. Writes `features_input.csv`, `features_baseline.csv`.
+
+### `02_analysis_engine`
+Reads `control.csv` (agent decisions) as flow variables. k-Means finds speed states on the healthy baseline; GroupBy gives healthy mean/std per state; Cluster Assigner labels input windows; Joiner attaches the right statistics; six Math Formula nodes compute `z_rms_k` and `z_fft_k`; three Rule Engine nodes set `flag_k` using the method the agent chose; Model Reader + Random Forest Predictor add `Prediction (level)`. Writes `window_results.csv`, `states.csv`.
+
+### `03_model_training`
+Concatenates the features of 0E to 4E with a `level` label, splits by 30-second blocks (every third block = test), trains a Random Forest Learner, scores it (Scorer), writes the model (Model Writer) and the accuracy and confusion matrix.
+
+### `knime/scripts/fft_features.py`
+The code inside workflow 01's Python Script node: Hann-windowed NumPy FFT per window and per thread, returning the 1x and 2x amplitudes and periodicity. Explained line by line in `docs/04_FFT_EXPLAINED.md`.
+
+## B. Python: entry points
 
 ### `main.py`
-Command-line entry. Subcommands: `check` (are data and models ready), `run` (one full agentic run), `batch` (all five files plus a truth comparison table in `runs/batch_results.md`), `train-model` (Random Forest), `make-sample` (synthetic test files). Each subcommand is one small function `cmd_*`.
+Command line. `check` (data, KNIME, models ready?), `train-model` (KNIME 01 on each file, then KNIME 03), `run` (one full agentic run), `batch` (all five files plus a truth table in `runs/batch_results.md`), `make-sample` (synthetic test files). Option `--knime-mode batch|manual|simulate`.
 
 ### `api.py`
-Flask web server for n8n. `GET /health` returns OK; `POST /run` runs `pipeline.run()` and returns the decision JSON. Exists because n8n talks to programs through web requests.
+Flask web server for n8n: `GET /health`, `POST /run` (runs the pipeline, which runs KNIME, and returns the decision JSON).
 
 ### `config.py`
-All settings: folders, dataset facts (4096 Hz, column names), window length, thresholds, model names. Reads an optional `.env` file. Change behaviour here, never inside the modules.
+All settings: folders, dataset facts, window length, thresholds, KNIME program and workflow paths, model names. Reads an optional `.env` file.
 
-## Analysis modules (`src/`) — Python computes
+## C. Python: the agent side (`src/`)
 
-### `data_loader.py`
-- `load_sensor_file(path)`: reads the needed columns, skips the first 10 s (motor start-up), drops missing rows, stores the file name and true level (from the name, for evaluation only).
-- `profile(df)`: row count, duration, RPM range, mean/std/min/max per thread. Feeds the Data Inspector.
-
-### `windowing.py`
-- `rms(x)`: overall vibration level.
-- `build_window_table(df)`: cuts the signal into 2-second windows; per window the mean RPM, and per thread RMS, 1x amplitude, 2x amplitude, periodicity. Flags windows where speed changes more than 2%.
-
-### `fft_analysis.py`
-The FFT, explained line by line in `docs/04_FFT_EXPLAINED.md`.
-- `amplitude_spectrum`: Hann-windowed FFT, scaled so a sine of amplitude A shows as A.
-- `amplitude_at`: largest amplitude within +/- 1 Hz of a target frequency.
-- `periodicity`: share of energy at 1x, 2x, 3x the rotation frequency.
-- `window_fft_features`: all FFT numbers for one window.
-
-### `states.py`
-`SpeedStateModel`: KMeans on baseline RPM finds low / medium / high speed states (sorted by centre); `label()` adds a `state` column to any window table.
-
-### `zscore_analysis.py`
-- `fit_baseline_stats`: mean and std of a feature per state, and globally.
-- `zscores`: z of every window against its own state (or globally).
-- `flag_anomalies`: z > 3.
+### `knime_runner.py`
+The bridge to KNIME. `prepare_inputs` copies the chosen files into `knime_io/`; `write_control` writes the agent's decisions to `control.csv`; `run_workflow` starts KNIME in batch mode (or asks you to run it manually) and waits for fresh output files; `read_output` loads KNIME's CSVs.
 
 ### `strategy.py`
-- `thread_evidence`: periodicity and speed dependence per thread.
-- `rule_recommendation`: the documented fallback rule.
-- `evidence_as_text`: the plain-English state sent to the Jev model.
-
-### `severity_model.py`
-Random Forest (scikit-learn) predicting unbalance level 0 to 4 from speed, RMS and FFT features. Block-wise train/test split. Saves the model and a Markdown report with accuracy, confusion matrix and feature importances.
-
-## Decision and agent modules
+From KNIME's baseline features, measures per thread the **periodicity** and the **speed dependence** (correlation of RMS with RPM); `rule_recommendation` is the documented fallback; `evidence_as_text` is the state sent to the Jev model.
 
 ### `jev_client.py`
-- `ask(state, questions)`: POST to `/v1/systemone`; returns the answers, or `None` if unreachable.
-- `read_choice`, `read_noul`, `read_score`: read each answer type safely.
-- `strategy_question()`, `health_questions()`: the questions this project asks.
+Sends a state and typed questions to the Jev decision model (`POST /v1/systemone`) and reads choice / yes-no / score answers. Holds the project's questions.
 
 ### `agents.py`
-The five crewAI agents (role, goal, backstory). `explain()` runs one agent on the facts and decision with the local LLM, or fills an offline template. Agents never compute numbers; they are told to use only the facts given.
+The five crewAI agents (role, goal, backstory). `explain()` runs an agent on facts and a decision using the local LLM, or fills an offline template.
 
 ### `actions.py`
-- `choose_action`: NORMAL / WATCH / CRITICAL from P(unbalanced) and severity.
-- `execute`: writes the maintenance ticket, appends to `runs/actions_log.csv`, returns the action for n8n.
+`choose_action` (NORMAL / WATCH / CRITICAL) and `execute` (ticket, `actions_log.csv`, JSON for n8n).
 
 ### `report_writer.py`
-Creates `runs/YYYY-MM-DD_HH-MM-SS/` and writes each agent's .md file in a fixed three-part layout (facts, decision, explanation), plus the run summary.
+Creates `runs/YYYY-MM-DD_HH-MM-SS/` and writes each agent's .md file (facts, decision, explanation) plus the summary.
 
 ### `plots.py`
-Saves `spectrum_comparison.png`, `zscore_timeline.png` and `states.png` into the run folder.
+`zscore_timeline.png` and `states.png` from KNIME's `window_results.csv`.
 
 ### `pipeline.py`
-The conductor: `run()` executes the five agent steps in order. The helpers `_choose_method`, `_analyse`, `_decide` and `_summary` each do one step.
+Runs the five agent steps in order, calling KNIME at steps 1 and 3. Helpers: `_profile`, `_choose_method`, `_name_states` (orders KNIME's clusters by RPM into low / medium / high), `_summarise_results`, `_decide`, `_summary`.
 
-## Tools
+## D. Testing only (not part of the submitted engine)
+
+### `reference_python/`
+A Python copy of the KNIME logic (loader, windowing, FFT, k-Means states, z-scores). Used only to check KNIME's numbers and by the simulator.
+
+### `tests/simulate_knime.py`
+Writes files with the same columns as the three KNIME workflows, so the agent side can be tested on a computer without KNIME (`--knime-mode simulate`). Runs made this way are labelled **SIMULATED** in every log and are never used as results.
 
 ### `tools/make_sample_data.py`
-Builds small synthetic CSVs with the real column names from a simple physical model (1x force grows with unbalance x speed squared, plus noise). For testing code only; never for reported results.
+Small synthetic CSVs with the real column names, for building and testing the KNIME workflows quickly.
 
 ### `n8n/sensor_workflow.json`
-The n8n workflow to import (see `docs/07_N8N_SETUP.md`).
+The n8n workflow to import (`docs/07_N8N_SETUP.md`).

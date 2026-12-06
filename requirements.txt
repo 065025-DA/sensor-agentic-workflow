@@ -1,10 +1,14 @@
 # Python 3.11 recommended (3.10 - 3.13 work)
+# The data processing and modelling run in KNIME (installed separately).
+# These packages run the agents, the API and the plots.
 pandas>=2.0
 numpy>=1.26
-scipy>=1.11          # FFT (scipy.fft) - replaces KNIME as allowed by the brief
-scikit-learn>=1.3    # KMeans (speed states) + Random Forest (severity model)
 matplotlib>=3.7      # plots for the report
-joblib>=1.3          # saves the trained model
 requests>=2.31       # talks to Ollama / the Jev decision model
 flask>=3.0           # small web API that n8n calls
 crewai>=1.0          # the agents
+
+# Testing only (reference_python/ and tests/simulate_knime.py, not the KNIME engine)
+scipy>=1.11
+scikit-learn>=1.3
+joblib>=1.3

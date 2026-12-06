@@ -13,7 +13,8 @@ Big idea in one sentence:
 Every line is explained in docs/FFT_EXPLAINED.md (the professor asked for a
 line-by-line explanation of the FFT code).
 
-Library used: SciPy (scipy.fft), which the brief allows in place of KNIME.
+REFERENCE COPY for testing. The FFT used in the project runs inside KNIME:
+knime/scripts/fft_features.py (same steps, NumPy instead of SciPy).
 """
 
 import numpy as np

@@ -1,5 +1,5 @@
 {
-  "run_folder": "2026-12-06_19-54-40",
+  "run_folder": "2026-12-06_20-36-45",
   "file": "3E.csv",
   "true_unbalance_level": 3,
   "methods": {
@@ -10,7 +10,7 @@
   "operating_state": "high_speed",
   "p_unbalanced": 1.0,
   "severity": "high",
-  "decision_source": "rule fallback (anomaly rate + Random Forest severity)",
+  "decision_source": "rule fallback (anomaly rate + KNIME Random Forest severity)",
   "action": {
     "level": "CRITICAL",
     "steps": [
@@ -21,6 +21,7 @@
     ],
     "ticket_file": "MAINTENANCE_TICKET_CRITICAL.md"
   },
+  "engine": "SIMULATED (Python stand-in, not KNIME - testing only)",
   "llm_used": false,
   "jev_used": false
 }

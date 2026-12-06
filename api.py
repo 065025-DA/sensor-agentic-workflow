@@ -10,7 +10,10 @@ So this file opens two addresses on your laptop:
     POST http://localhost:5000/run      -> runs the whole pipeline and returns the decision JSON
 
 POST body (all optional):
-    {"input_file": "3E.csv", "baseline_file": "0E.csv", "max_seconds": 300, "offline": false}
+    {"input_file": "3E.csv", "baseline_file": "0E.csv", "offline": false}
+
+The pipeline itself starts KNIME in batch mode (config.KNIME_MODE), so a
+single click in n8n runs agents + KNIME end to end.
 
 Start it with:   python api.py
 """
@@ -37,11 +40,12 @@ def run_workflow():
     try:
         result = run(input_path, baseline_path,
                      use_llm=False if offline else None,
-                     use_jev=False if offline else None,
-                     max_seconds=body.get("max_seconds"))
+                     use_jev=False if offline else None)
         return jsonify(result)
     except FileNotFoundError as error:
         return jsonify({"error": str(error)}), 404
+    except RuntimeError as error:                 # KNIME did not finish
+        return jsonify({"error": str(error)}), 500
 
 
 if __name__ == "__main__":

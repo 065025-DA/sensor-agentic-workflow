@@ -1,7 +1,7 @@
 # 04. Decision Maker
 
 *Role:* Machine health decision maker  
-*Written:* 2026-12-06 19:54:41
+*Written:* 2026-12-06 20:36:45
 
 ## 1. Facts computed by Python
 
@@ -11,13 +11,13 @@
   "p_unbalanced": 1.0,
   "severity_index": 3,
   "severity_label": "high",
-  "source": "rule fallback (anomaly rate + Random Forest severity)"
+  "source": "rule fallback (anomaly rate + KNIME Random Forest severity)"
 }
 ```
 
 ## 2. Decision
 
-Operating state **high_speed**, P(unbalanced) = **1.00**, severity **high** (source: rule fallback (anomaly rate + Random Forest severity)).
+Operating state **high_speed**, P(unbalanced) = **1.00**, severity **high** (source: rule fallback (anomaly rate + KNIME Random Forest severity)).
 
 ## 3. Agent's explanation
 
@@ -26,6 +26,6 @@ Operating state **high_speed**, P(unbalanced) = **1.00**, severity **high** (sou
 - Operating state: **high_speed** (most windows).
 - Probability the shaft is unbalanced: **1.00**.
 - Severity: **high**.
-- Decision source: rule fallback (anomaly rate + Random Forest severity).
+- Decision source: rule fallback (anomaly rate + KNIME Random Forest severity).
 
 **Conclusion:** speed differences were handled by comparing each window with healthy windows of the same speed state, so a high probability points to a real fault, not a speed change.

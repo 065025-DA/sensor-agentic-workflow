@@ -105,7 +105,7 @@ SEVERITY_LEVELS = ["none", "slight", "moderate", "high", "severe"]
 
 
 def health_questions(state_names):
-    """state_names: the speed states found by KMeans, e.g. ['low_speed', 'medium_speed', 'high_speed']."""
+    """state_names: the speed states found by KNIME k-Means, e.g. ['low_speed', 'medium_speed', 'high_speed']."""
     return {
         "operating_state": {
             "type": "choice",

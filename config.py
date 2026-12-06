@@ -33,7 +33,7 @@ if _env_file.exists():
 DATA_DIR = PROJECT_ROOT / os.getenv("DATA_DIR", "data/raw")   # real Kaggle CSVs go here (relative to project)
 SAMPLE_DIR = PROJECT_ROOT / "data" / "sample"           # small synthetic files for testing
 RUNS_DIR = PROJECT_ROOT / "runs"                        # one time-stamped folder per run
-MODELS_DIR = PROJECT_ROOT / "models"                    # trained scikit-learn model
+MODELS_DIR = PROJECT_ROOT / "models"                    # used only by the reference Python engine
 ACTIONS_LOG = PROJECT_ROOT / "runs" / "actions_log.csv" # every action ever taken
 
 # ---------------------------------------------------------------------------
@@ -67,6 +67,34 @@ SPEED_DEPENDENCE_THRESHOLD = 0.50  # |correlation| between vibration level and R
 # Action thresholds on the probability that the shaft is unbalanced
 WATCH_PROBABILITY = 0.30
 CRITICAL_PROBABILITY = 0.70
+
+# ---------------------------------------------------------------------------
+# KNIME (the data-processing and model-development engine)
+# ---------------------------------------------------------------------------
+# Folder shared by Python and KNIME. Python writes control.csv and copies the
+# data here; KNIME reads them and writes its results here. In KNIME, every
+# CSV Reader / CSV Writer points to a file in this folder.
+KNIME_IO_DIR = PROJECT_ROOT / os.getenv("KNIME_IO_DIR", "knime_io")
+
+# How Python starts KNIME:
+#   batch    = run the workflow headless from the command line (fully automatic)
+#   manual   = Python pauses and asks you to press "Execute all" in KNIME, then Enter
+#   simulate = TESTING ONLY: a Python stand-in produces KNIME-shaped files
+KNIME_MODE = os.getenv("KNIME_MODE", "batch")
+
+# Path to the KNIME program, e.g.
+#   Windows: C:\Program Files\KNIME\knime.exe
+#   Mac:     /Applications/KNIME.app/Contents/MacOS/knime
+KNIME_EXECUTABLE = os.getenv("KNIME_EXECUTABLE", r"C:\Program Files\KNIME\knime.exe")
+
+# Folder in your KNIME workspace that holds the three workflows, e.g.
+#   C:\Users\<you>\knime-workspace\sensor_project
+KNIME_WORKFLOWS_DIR = Path(os.getenv("KNIME_WORKFLOWS_DIR", Path.home() / "knime-workspace" / "sensor_project"))
+KNIME_TIMEOUT_SECONDS = int(os.getenv("KNIME_TIMEOUT_SECONDS", 1800))
+
+WORKFLOW_FEATURES = "01_feature_engine"     # windows + RMS + FFT features
+WORKFLOW_ANALYSIS = "02_analysis_engine"    # states, z-scores, flags, severity prediction
+WORKFLOW_TRAINING = "03_model_training"     # Random Forest severity model
 
 # ---------------------------------------------------------------------------
 # AI models

@@ -88,8 +88,10 @@ def test_amplitude_at_outside_range_is_zero():
 
 
 def test_amplitude_at_picks_tallest_peak_in_band():
-    # 25 Hz (amplitude 1.0) and 26 Hz (0.3) are both within +/- 1 Hz of 25 Hz
-    freqs, amps = fft.amplitude_spectrum(sine(1.0, 25) + sine(0.3, 26), FS)
+    # a small sine (0.3) sits exactly on the target 25 Hz, a big one (1.0) at 26 Hz,
+    # still inside the +/- 1 Hz band: the answer must be the big one, not the
+    # value of the nearest bin (the real speed is never exactly on a bin)
+    freqs, amps = fft.amplitude_spectrum(sine(0.3, 25) + sine(1.0, 26), FS)
     assert fft.amplitude_at(freqs, amps, 25) == pytest.approx(1.0, rel=0.01)
 
 

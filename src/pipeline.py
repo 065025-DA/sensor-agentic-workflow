@@ -39,12 +39,12 @@ import config
 from src import actions, agents, jev_client, knime_runner, plots, report_writer, strategy
 
 
-def run(input_path, baseline_path=None, use_llm=None, use_jev=None):
+def run(input_path, baseline_path=None, use_llm=None, use_jev=None, reuse_features=False):
     """Run the whole workflow on one input file. Returns the final decision dict."""
     input_path = Path(input_path)
     baseline_path = Path(baseline_path or (config.DATA_DIR / config.BASELINE_FILE))
     for p in (input_path, baseline_path):
-        if not p.exists():
+        if not reuse_features and not p.exists():
             raise FileNotFoundError(f"{p} not found. Put the dataset CSVs in {config.DATA_DIR}.")
 
     use_llm = agents.llm_available() if use_llm is None else use_llm
@@ -53,9 +53,12 @@ def run(input_path, baseline_path=None, use_llm=None, use_jev=None):
           f"Jev decision model: {'ON' if use_jev else 'OFF (rule fallback)'}; KNIME mode: {config.KNIME_MODE}")
 
     # ---------------- Step 1: Data Inspector (KNIME feature engine) ----------------
-    knime_runner.prepare_inputs(input_path, baseline_path)
     knime_runner.write_control()                                   # methods not decided yet
-    status_features = knime_runner.run_workflow(config.WORKFLOW_FEATURES)
+    if reuse_features:                                             # light mode for 8 GB laptops
+        status_features = knime_runner.reuse_shared_features(input_path, baseline_path)
+    else:
+        knime_runner.prepare_inputs(input_path, baseline_path)
+        status_features = knime_runner.run_workflow(config.WORKFLOW_FEATURES)
     feats_in = knime_runner.read_output("features_input.csv")
     feats_base = knime_runner.read_output("features_baseline.csv")
 

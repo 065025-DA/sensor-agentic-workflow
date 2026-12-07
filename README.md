@@ -70,7 +70,7 @@ Five evaluation files, `0E.csv` (no unbalance) to `4E.csv` (strongest), each abo
 1. Install Python 3.11, KNIME 5.x (with the KNIME Python Integration extension), Ollama and Node.js.
 2. Clone and install:
    ```bash
-   git clone https://github.com/065008gif/sensor-agentic-workflow.git
+   git clone https://github.com/065025-DA-/sensor-agentic-workflow.git
    cd sensor-agentic-workflow
    python -m venv .venv
    # Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate
@@ -115,6 +115,7 @@ An example of the format is in [examples/sample_run_3E](examples/sample_run_3E/0
 |---|---|
 | `knime/workflows/*.knwf` | the three exported KNIME workflows (added after building) |
 | `knime/scripts/fft_features.py` | FFT code inside KNIME's Python Script node, explained line by line in [docs/04](docs/04_FFT_EXPLAINED.md) |
+| `shared/` | small real-data outputs from the college computer (features, model), so 8 GB laptops skip the raw data |
 | `config.py` | every setting in one place |
 | `main.py` | command line: check, train-model, run, batch, make-sample |
 | `api.py` | Flask API that n8n calls |
@@ -126,7 +127,7 @@ An example of the format is in [examples/sample_run_3E](examples/sample_run_3E/0
 | `src/report_writer.py` | time-stamped run folder, one .md per agent |
 | `src/plots.py` | report figures from KNIME's results |
 | `src/pipeline.py` | runs the five steps in order |
-| `n8n/sensor_workflow.json` | n8n workflow to import |
+| `n8n/sensor_workflow.json` | n8n workflow (built by Sana, exported here) |
 | `reference_python/`, `tests/` | testing only: a Python copy of the KNIME logic, used to test the agents without KNIME |
 
 Every module is described in [docs/08_MODULE_GUIDE.md](docs/08_MODULE_GUIDE.md).
@@ -146,5 +147,5 @@ Every module is described in [docs/08_MODULE_GUIDE.md](docs/08_MODULE_GUIDE.md).
 | [09 Requirements checklist](docs/09_REQUIREMENTS_CHECKLIST.md) | every brief requirement mapped to evidence |
 | [10 Viva preparation](docs/10_VIVA_PREP.md) | likely questions and answers |
 | [11 Report template](docs/11_REPORT_TEMPLATE.md) | Moodle report skeleton |
-| [12 Team plan](docs/12_TEAM_PLAN.md) | split of work and the 2-day schedule |
+| [12 Team plan](docs/12_TEAM_PLAN.md) | Divisha / Archit / Sana: tasks, branches, timeline |
 | [13 KNIME build guide](docs/13_KNIME_BUILD_GUIDE.md) | node-by-node instructions for the three workflows |

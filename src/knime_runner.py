@@ -29,6 +29,7 @@ Three ways to start KNIME (config.KNIME_MODE):
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import pandas as pd
 
@@ -125,6 +126,24 @@ def _wait_for_outputs(name, started):
         f"Check the workflow (all nodes green?) and knime_io/{name}_batch.log. "
         f"Tip: set KNIME_MODE=manual to run it by hand."
     )
+
+
+def reuse_shared_features(input_file, baseline_file):
+    """
+    Instead of running 01_feature_engine on the raw files, copy the feature
+    tables that were already made (by the college computer) from shared/.
+    3E.csv -> shared/features_level_3.csv. Used with --reuse-features.
+    """
+    for src, dst in ((input_file, "features_input.csv"), (baseline_file, "features_baseline.csv")):
+        level = Path(src).name[0]
+        shared = config.SHARED_DIR / f"features_level_{level}.csv"
+        if not shared.exists():
+            raise FileNotFoundError(f"{shared} not found. Pull the latest shared/ folder from GitHub.")
+        shutil.copyfile(shared, io_path(dst))
+    model = config.SHARED_DIR / "severity_rf_model.zip"
+    if model.exists():
+        shutil.copyfile(model, io_path("severity_rf_model.zip"))
+    return "KNIME features reused from shared/ (made by 01_feature_engine on the college computer)"
 
 
 def read_output(name):

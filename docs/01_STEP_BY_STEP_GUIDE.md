@@ -4,7 +4,7 @@ Written for someone who has never run a project like this. Follow the phases in 
 
 Commands are shown for **Windows (PowerShell)**; Mac differences are noted.
 
-**Deadline plan (submission on 8 December):** phases 0 to 3 on the evening of day 1, phases 4 to 8 on day 2, report and viva practice on the morning of 8 December. See `docs/12_TEAM_PLAN.md` for who does what.
+**Who does what:** `docs/12_TEAM_PLAN.md`. Divisha (college computer) processes the raw data and shares the small results in `shared/`; Archit and Sana (8 GB laptops) run everything with `--reuse-features` and never need the raw CSVs.
 
 ---
 
@@ -37,7 +37,7 @@ Clone into `C:\` so the KNIME file paths stay short and identical on every lapto
 
 ```bash
 cd C:\
-git clone https://github.com/065008gif/sensor-agentic-workflow.git
+git clone https://github.com/065025-DA-/sensor-agentic-workflow.git
 cd sensor-agentic-workflow
 python -m venv .venv
 .venv\Scripts\activate            # Mac: source .venv/bin/activate
@@ -141,7 +141,7 @@ python main.py batch                              # 0E..4E + runs/batch_results.
 
 ## Phase 8. Automate with n8n (30 minutes)
 
-Terminal 1: `python api.py`. Terminal 2: `npx n8n`. Open http://localhost:5678 and import `n8n/sensor_workflow.json` (details in `docs/07_N8N_SETUP.md`). Execute it once with `0E.csv` and once with `4E.csv`, and take screenshots.
+Terminal 1: `python api.py`. Terminal 2: `npx n8n`. Open http://localhost:5678 and build the workflow from `docs/07_N8N_SETUP.md` section 7.3. Execute it once with `0E.csv` and once with `4E.csv`, and take screenshots.
 
 ---
 

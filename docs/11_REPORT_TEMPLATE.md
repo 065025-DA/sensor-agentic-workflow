@@ -8,7 +8,7 @@ Copy this structure into the group report (Word or Google Docs). Written in impe
 
 **Group members:** [name, roll number] x 3
 **Course / Faculty / Date:** [ ]
-**GitHub repository:** https://github.com/065008gif/sensor-agentic-workflow
+**GitHub repository:** https://github.com/065025-DA-/sensor-agentic-workflow
 
 ---
 

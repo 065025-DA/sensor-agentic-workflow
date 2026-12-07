@@ -7,11 +7,14 @@ Command-line entry point. Every task in the project starts here.
     python main.py train-model                   # KNIME: features for 0E-4E, then Random Forest
     python main.py run --input data/raw/3E.csv   # one full agentic run (agents + KNIME)
     python main.py batch                         # run 0E..4E and compare with the truth
+    python main.py share                         # copy real features + model to shared/ (college PC)
     python main.py make-sample                   # small synthetic files for testing
 
 Options:
     --offline            template explanations (no LLM) and rule decisions (no Jev)
     --knime-mode MODE    batch (default) | manual | simulate (testing only)
+    --reuse-features     use shared/ feature files instead of running KNIME 01 on raw data
+                         (for 8 GB laptops; works without the raw CSVs)
 """
 
 import argparse
@@ -47,7 +50,8 @@ def cmd_run(args):
     _apply_mode(args)
     from src.pipeline import run
     off = False if args.offline else None
-    run(Path(args.input), Path(args.baseline) if args.baseline else None, use_llm=off, use_jev=off)
+    run(Path(args.input), Path(args.baseline) if args.baseline else None, use_llm=off, use_jev=off,
+        reuse_features=args.reuse_features)
 
 
 def cmd_batch(args):
@@ -59,10 +63,15 @@ def cmd_batch(args):
     rows = []
     for level in range(5):
         path = folder / f"{level}E.csv"
-        if not path.exists():
+        if args.reuse_features:
+            if not (config.SHARED_DIR / f"features_level_{level}.csv").exists():
+                print(f"skip level {level} (no shared features)")
+                continue
+        elif not path.exists():
             print(f"skip {path.name} (not found)")
             continue
-        rows.append(run(path, folder / config.BASELINE_FILE, use_llm=off, use_jev=off))
+        rows.append(run(path, folder / config.BASELINE_FILE, use_llm=off, use_jev=off,
+                        reuse_features=args.reuse_features))
     lines = ["# Batch results: decision vs truth", "",
              "| File | True level | Methods | P(unbalanced) | Severity | Action | Run folder |",
              "|---|---|---|---|---|---|---|"]
@@ -100,6 +109,19 @@ def cmd_train(args):
                         knime_runner.io_path(f"features_level_{level}.csv"))
     knime_runner.run_workflow(config.WORKFLOW_TRAINING)
     _write_model_report(knime_runner)
+
+
+def cmd_share(args):
+    """College computer: copy the small real-data outputs into shared/ for git."""
+    config.SHARED_DIR.mkdir(exist_ok=True)
+    names = [f"features_level_{k}.csv" for k in range(5)] + [
+        "severity_rf_model.zip", "model_accuracy.csv", "confusion_matrix.csv", "severity_model_report.md"]
+    for name in names:
+        src = config.KNIME_IO_DIR / name
+        if src.exists():
+            shutil.copyfile(src, config.SHARED_DIR / name)
+            print(f"shared/{name}")
+    print("Now: git add shared && git commit -m \"Add real features and model\" && git push")
 
 
 def _write_model_report(knime_runner):
@@ -144,8 +166,11 @@ def main():
             sp.add_argument("--folder", default=str(config.DATA_DIR))
         if name != "train-model":
             sp.add_argument("--offline", action="store_true")
+            sp.add_argument("--reuse-features", action="store_true")
         sp.add_argument("--knime-mode", choices=["batch", "manual", "simulate"], default=None)
         sp.set_defaults(func=func)
+
+    sub.add_parser("share").set_defaults(func=cmd_share)
 
     s = sub.add_parser("make-sample")
     s.add_argument("--seconds", type=float, default=240)

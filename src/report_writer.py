@@ -32,7 +32,11 @@ def create_run_dir():
     """Make a new time-stamped folder for this run and return its path."""
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     run_dir = config.RUNS_DIR / stamp
-    run_dir.mkdir(parents=True, exist_ok=False)
+    n = 2
+    while run_dir.exists():                     # two runs in the same second: add _2, _3 ...
+        run_dir = config.RUNS_DIR / f"{stamp}_{n}"
+        n += 1
+    run_dir.mkdir(parents=True)
     return run_dir
 
 

@@ -36,12 +36,22 @@ docker run -it --rm -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio
 
 Open http://localhost:5678 and create the local owner account (stays on your laptop).
 
-## 7.3 Import the workflow
+## 7.3 Build the workflow (Sana)
 
-1. In n8n: **Workflows → Create Workflow**, then the **⋯** menu (top right) → **Import from File**.
-2. Choose `n8n/sensor_workflow.json`.
-3. **Docker users only:** open the node "Run agentic pipeline (Python API)" and change the URL to `http://host.docker.internal:5000/run`. Docker cannot see `localhost` on your laptop.
-4. Click **Save**.
+Create a new workflow and add these nodes in order:
+
+| # | Node | Settings |
+|---|---|---|
+| 1 | **Manual Trigger** | none |
+| 2 | **Schedule Trigger** | every 1 hour |
+| 3 | **HTTP Request** | Method POST; URL `http://localhost:5000/run` (Docker: `http://host.docker.internal:5000/run`); Send Body: JSON `{"input_file": "3E.csv", "reuse_features": true}`; Options → Timeout `900000` |
+| 4 | **If** "Is it CRITICAL?" | `{{ $json.action.level }}` is equal to `CRITICAL` |
+| 5 | **Gmail** (true branch of 4) | Send message; credential: sign in with Google; To: team email; Subject `URGENT: shaft unbalance`; Message `{{ $json.file }}: P(unbalanced) {{ $json.p_unbalanced }}, severity {{ $json.severity }}. Logs: runs/{{ $json.run_folder }}` |
+| 6 | **If** "Is it WATCH?" (false branch of 4) | `{{ $json.action.level }}` is equal to `WATCH` |
+| 7 | **Edit Fields (Set)** "WATCH notice" (true branch of 6) | field `notice` = `WATCH: {{ $json.file }} P = {{ $json.p_unbalanced }}` |
+| 8 | **Edit Fields (Set)** "NORMAL log" (false branch of 6) | field `log` = `NORMAL: {{ $json.file }}, state {{ $json.operating_state }}` |
+
+Connect both triggers (1 and 2) to the HTTP Request. Save, then export: workflow menu (⋯) → **Download**, and save the file as `n8n/sensor_workflow.json` in the repo.
 
 ## 7.4 Run it
 
@@ -50,22 +60,19 @@ Open http://localhost:5678 and create the local owner account (stays on your lap
 - The output shows the decision JSON, and exactly one of the three end nodes turns green.
 - A new folder appears in `runs/`.
 
-To analyse a different file, open the HTTP node and change `"input_file": "3E.csv"` in the JSON body. For the demo, run it once with `0E.csv` (NORMAL branch) and once with `4E.csv` (CRITICAL branch).
+To analyse a different file, change `"input_file"` in the HTTP node's JSON body. For the demo, run it once with `0E.csv` (NORMAL branch) and once with `4E.csv` (CRITICAL branch). With `"reuse_features": true` the run uses the shared feature files, so it works on an 8 GB laptop without the raw data.
 
-## 7.5 Make the alert real (optional, adds "utility" marks)
+## 7.5 Gmail credential
 
-Replace or follow the "CRITICAL alert message" node with a **Gmail**, **Slack** or **Microsoft Teams** node, and use `{{ $json.alert }}` as the message text. The workflow then e-mails the maintenance team when the shaft is unbalanced.
+The first time, the Gmail node asks for a credential: choose **Sign in with Google** and allow n8n to send mail. Use a personal or team Gmail, not the college account if it blocks third-party apps. Test once with `4E.csv` and screenshot the email received.
 
 ## 7.6 Schedule
 
 The "Every hour" trigger runs automatically only when the workflow is **Active** (toggle at the top). Leave it inactive during development.
-
-## 7.7 If the import fails
-
-Build the same five nodes by hand: Manual Trigger, HTTP Request (POST, JSON body as above, timeout 900000 ms), IF (`{{ $json.action.level }}` equals `CRITICAL`), a second IF (equals `WATCH`), and three **Edit Fields (Set)** nodes.
 
 ## 7.8 Screenshots for the report
 
 1. the whole workflow canvas
 2. an execution of `4E.csv` showing the CRITICAL branch
 3. an execution of `0E.csv` showing the NORMAL branch
+4. the alert e-mail received

@@ -92,6 +92,10 @@ KNIME_EXECUTABLE = os.getenv("KNIME_EXECUTABLE", r"C:\Program Files\KNIME\knime.
 KNIME_WORKFLOWS_DIR = Path(os.getenv("KNIME_WORKFLOWS_DIR", Path.home() / "knime-workspace" / "sensor_project"))
 KNIME_TIMEOUT_SECONDS = int(os.getenv("KNIME_TIMEOUT_SECONDS", 1800))
 
+# Small files shared through GitHub: Divisha's real feature tables and model,
+# so the 8 GB laptops never have to process the raw 7-million-row CSVs.
+SHARED_DIR = PROJECT_ROOT / "shared"
+
 WORKFLOW_FEATURES = "01_feature_engine"     # windows + RMS + FFT features
 WORKFLOW_ANALYSIS = "02_analysis_engine"    # states, z-scores, flags, severity prediction
 WORKFLOW_TRAINING = "03_model_training"     # Random Forest severity model

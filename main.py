@@ -107,28 +107,8 @@ def cmd_train(args):
         knime_runner.run_workflow(config.WORKFLOW_FEATURES)
         shutil.copyfile(knime_runner.io_path("features_input.csv"),
                         knime_runner.io_path(f"features_level_{level}.csv"))
-    _write_training_table(knime_runner)
     knime_runner.run_workflow(config.WORKFLOW_TRAINING)
     _write_model_report(knime_runner)
-
-
-def _write_training_table(knime_runner):
-    """
-    One table with the features of all five files, for KNIME 03_model_training:
-      level = true unbalance level (0-4), taken from the file name
-      block = 30-second block number mod 3; KNIME uses block 2 as the test set
-              (every third 30-second block), so train and test cover all speeds
-    """
-    import pandas as pd
-    parts = []
-    for level in range(5):
-        f = knime_runner.io_path(f"features_level_{level}.csv")
-        if f.exists():
-            t = pd.read_csv(f)
-            t["level"] = level
-            t["block"] = (t["window_id"] // 15) % 3
-            parts.append(t)
-    pd.concat(parts).to_csv(knime_runner.io_path("features_all_levels.csv"), index=False)
 
 
 def cmd_share(args):

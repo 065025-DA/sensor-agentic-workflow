@@ -28,32 +28,113 @@ If the model is not running, ask() returns None and the caller uses a clearly
 labelled rule-based fallback, so the pipeline never breaks during a demo.
 """
 
+import math
+
 import requests
 
 import config
 
 
 def ask(state, questions):
-    """
-    Send one state + several questions. Returns the 'answers' dictionary,
-    or None if the decision model could not be reached.
-    """
+    """Return validated answers, or None when the request cannot be used."""
+    answers, _ = ask_with_status(state, questions)
+    return answers
+
+
+def ask_with_status(state: str, questions: dict) -> tuple[dict | None, str | None]:
+    """Return the answer mapping or a bounded failure category."""
     url = config.JEV_BASE_URL.rstrip("/") + "/v1/systemone"
     body = {"model": config.JEV_MODEL, "state": state, "questions": questions}
     headers = {"Authorization": f"Bearer {config.JEV_API_KEY}"}
     try:
         reply = requests.post(url, json=body, headers=headers, timeout=config.JEV_TIMEOUT_SECONDS)
         reply.raise_for_status()
-        return reply.json().get("answers")
-    except (requests.RequestException, ValueError):
-        return None
+    except requests.Timeout:
+        return None, "timeout"
+    except requests.HTTPError:
+        return None, "http_error"
+    except requests.RequestException:
+        return None, "network_error"
+
+    try:
+        payload = reply.json()
+        answers = payload.get("answers") if isinstance(payload, dict) else None
+        if not isinstance(answers, dict):
+            raise ValueError("Expected an answer mapping")
+        for name, question in questions.items():
+            _validate_answer(answers.get(name), question)
+    except (TypeError, ValueError, OverflowError):
+        return None, "invalid_response"
+    return answers, None
+
+
+def availability_status() -> tuple[dict | None, str | None]:
+    return ask_with_status("The machine is running.", {
+        "running": {"type": "noul", "instructions": "Is the machine running?"}
+    })
 
 
 def is_available():
-    """Quick check used at the start of a run (printed in the run summary)."""
-    return ask("The machine is running.", {
-        "running": {"type": "noul", "instructions": "Is the machine running?"}
-    }) is not None
+    """Check whether Jev can answer a small typed question."""
+    answers, _ = availability_status()
+    return answers is not None
+
+
+def _number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError("Expected a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Expected a finite number")
+    return number
+
+
+def _probability(value):
+    number = _number(value)
+    if not 0 <= number <= 1:
+        raise ValueError("Expected a probability in [0, 1]")
+    return number
+
+
+def _validate_answer(answer, question):
+    if not isinstance(answer, dict):
+        raise ValueError("Expected an answer object")
+    kind = question["type"]
+    if kind == "noul":
+        value = answer.get("noul", answer.get("probability"))
+        if isinstance(value, dict):
+            if "false" in value:
+                _probability(value["false"])
+            value = value.get("true")
+        _probability(value)
+        return
+
+    probabilities = answer.get("probabilities", {})
+    if not isinstance(probabilities, dict):
+        raise ValueError("Expected a probability mapping")
+    for probability in probabilities.values():
+        _probability(probability)
+
+    criteria = question.get("criteria")
+    if kind == "choice":
+        explicit = answer.get("choice")
+        if explicit is not None and (not isinstance(explicit, str) or not explicit):
+            raise ValueError("Expected a choice label")
+        labels = [*probabilities]
+        if explicit is not None:
+            labels.append(explicit)
+        if not labels or (criteria is not None and any(label not in criteria for label in labels)):
+            raise ValueError("Expected an allowed choice label")
+    elif kind == "score":
+        explicit = answer.get("score")
+        indices = [int(key) for key in probabilities]
+        if explicit is not None:
+            indices.append(_number(explicit))
+        limit = len(criteria) if criteria is not None else len(SEVERITY_LEVELS)
+        if not indices or any(not 0 <= index < limit or index != int(index) for index in indices):
+            raise ValueError("Expected an allowed integer score")
+    else:
+        raise ValueError("Unknown answer type")
 
 
 # ---------------------------------------------------------------------------

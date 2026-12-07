@@ -8,7 +8,7 @@ Tick each box (`[ ]` -> `[x]`) and commit after every phase, so the commit histo
 |---|---|---|---|
 | 0 | Install Git, Python 3.11, KNIME + Python extension; clone; branch; venv; dataset in `data/raw/` | - | [x] |
 | 1 | Coding agent + Superpowers; brainstorming spec + writing-plans plan committed | C (explainable process), E | [ ] |
-| 2 | `tests/test_fft_features.py` written test-first, all passing | C (proof the FFT is correct), E | [ ] |
+| 2 | `tests/test_window_features.py` written test-first, all passing | C (proof the FFT is correct), E | [ ] |
 | 3 | KNIME `01_feature_engine` built on sample data, every node labelled | A (engine), C | [ ] |
 | 4 | Data understanding notes (`docs/divisha/data_notes.md`) | **B (dataset)** | [ ] |
 | 5 | `01` run on the five real files | A, D | [ ] |

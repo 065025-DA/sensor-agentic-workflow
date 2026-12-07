@@ -28,9 +28,9 @@ Tick each box (`[ ]` -> `[x]`) and commit after every phase, so the commit histo
 
 - **2026-12-07: KNIME batch mode stalled at start-up (not fixed yet).**
   Running workflow 01 in batch mode (the command in `src/knime_runner.py`, `knime.exe -application
-  org.knime.product.KNIME_BATCH_APPLICATION -workflowDir=... -data=knime_ioatch_workspace`) on 0E
+  org.knime.product.KNIME_BATCH_APPLICATION -workflowDir=... -data=knime_io\batch_workspace`) on 0E
   started at 15:17:52 and by 15:39 had used only 14 s of CPU in total (0 s in the last 5 s), about 0.2 GB
-  of memory, had not created `knime_ioatch_workspace` and wrote no batch log. The KNIME window was
+  of memory, had not created `knime_io\batch_workspace` and wrote no batch log. The KNIME window was
   open at the same time. Cause not yet investigated (to do with systematic-debugging; first step: run the
   batch command by hand and capture its console output).
   Workaround used: workflow 01 run by hand in the KNIME window on each of 0E-4E, and workflow 03 run in

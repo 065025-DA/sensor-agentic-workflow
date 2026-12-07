@@ -69,22 +69,22 @@ Load the script by path with `importlib.util.spec_from_file_location("fft_featur
 - [ ] **Step 3:** Nothing to commit for `.env`. Push the branch so it is up to date.
 
 ### Task 3: Workflow `01_feature_engine` (Divisha, KNIME window)
-- [ ] `python main.py make-sample`; copy `data/sample/3E.csv` → `knime_io/current_input.csv`, `data/sample/0E.csv` → `knime_io/current_baseline.csv`.
+- [ ] Inputs are the **real** files, already in place (no sample files on this PC): `knime_io/current_input.csv` = `data/raw/3E.csv`, `knime_io/current_baseline.csv` = `data/raw/0E.csv`. Each is about 7 million rows, so each execution takes minutes; build node by node, executing only up to the node being checked.
 - [ ] Build in `D:\knime_workspace\shaft_unbalance_agentic\01_feature_engine` exactly as docs/13 §13.1, project `knime_io` paths, every node labelled.
 - [ ] Verify: Execute all, all nodes green; `features_input.csv` / `features_baseline.csv` have columns `window_id, rpm_mean, rpm_std, Vibration_k_rms, Vibration_k_amp_1x, Vibration_k_amp_2x, Vibration_k_periodicity`. Save, screenshot to `docs/superpowers/screenshots/`.
 - [ ] Commit (screenshot + PROGRESS phase 3) and push.
 
 ### Task 4: Workflow `03_model_training` (Divisha, KNIME window)
-- [ ] `python main.py train-model --folder data/sample --knime-mode manual`; execute 01 five times when asked.
+- [ ] `python main.py train-model --knime-mode manual` (real files in `data/raw`); execute 01 in the KNIME window each time it asks (five times), pressing Enter after each.
 - [ ] Before the last Enter, build `03_model_training` in the same group exactly as §13.2.
 - [ ] Verify: Execute all green; `model_accuracy.csv`, `confusion_matrix.csv`, `severity_rf_model.zip` in `knime_io`; press Enter → `severity_model_report.md` written.
-- [ ] Commit (screenshot + PROGRESS phase 6 note "built on sample") and push.
+- [ ] Commit (screenshot + PROGRESS phases 5 and 6, accuracy noted) and push.
 
 ### Task 5: Real-data run and sharing
 - [ ] Close 01 and 03 in the KNIME window (removes `.knimeLock`).
-- [ ] `python main.py train-model` (batch, `data/raw`); one KNIME process at a time. Expected: "Test accuracy: …", five `features_level_k.csv`.
+- [ ] Automation check: `python main.py train-model` (batch, `data/raw`) reruns 01 x5 and 03 with no window; one KNIME process at a time. The accuracy must equal Task 4's (static seed). Expected: "Test accuracy: …", five `features_level_k.csv`.
 - [ ] `python main.py share`; check `shared/` has the 5 feature files, model zip, accuracy, confusion matrix, report.
-- [ ] Commit `shared/` ("Add real features and severity model from 0E-4E") + PROGRESS phases 5–7, push, tell the team.
+- [ ] Commit `shared/` ("Add real features and severity model from 0E-4E") + PROGRESS phase 7, push, tell the team.
 
 ### Task 6: Wrap-up
 - [ ] Export `.knwf` files to `knime/workflows/` (§13.5), commit.

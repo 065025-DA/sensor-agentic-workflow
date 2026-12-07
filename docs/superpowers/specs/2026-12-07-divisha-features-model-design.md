@@ -64,18 +64,19 @@ is run and seen to behave as expected; if one fails, systematic-debugging is use
 Exactly §13.1: CSV Reader → component "Window Features" (Column Filter, Row Filter row number > 40960,
 Math Formula `floor($$ROWINDEX$$ / 8192)` → `window_id`, GroupBy mean/std/count, Column Renamer,
 Row Filter `n_samples` = 8192, Python Script with `fft_features.py`, Joiner on `window_id`, Column Filter
-dropping `n_samples`) → CSV Writer; the component copied for the baseline. Built and checked first on
-sample data (`python main.py make-sample`, copy 3E → `current_input.csv`, 0E → `current_baseline.csv`).
+dropping `n_samples`) → CSV Writer; the component copied for the baseline. Built and checked directly
+on the **real** files (Divisha's decision: there are no sample files on this PC): `knime_io/current_input.csv`
+= 3E and `knime_io/current_baseline.csv` = 0E, already in place.
 Every node labelled.
 
 ### 3. Workflow `03_model_training` (built by Divisha in the KNIME window)
 Exactly §13.2: 5 CSV Readers → 5 Constant Value Column (`level` String 0..4) → Concatenate →
 Math Formula block → Row Splitter (block = 2 is test) → Random Forest Learner (100 trees, static seed,
 the 10 listed features) / Predictor → Scorer → 2 CSV Writers; Model Writer → `severity_rf_model.zip`.
-Its inputs are first produced on sample data with
-`python main.py train-model --folder data/sample --knime-mode manual`.
+Its inputs are produced on the real files with `python main.py train-model --knime-mode manual`
+(01 executed in the window for each of 0E..4E), building 03 before the last Enter.
 
-### 4. Real-data run and sharing
+### 4. Batch-mode check and sharing
 Close the workflows in the KNIME window (they hold `.knimeLock`), then `python main.py train-model`
 (batch mode, `data/raw`), which runs 01 five times then 03, one KNIME process at a time. Record the
 accuracy. `python main.py share`, commit `shared/`, push.

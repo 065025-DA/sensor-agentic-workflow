@@ -69,7 +69,7 @@ Everything else runs in parallel from the morning (sample data: `python main.py 
 ## Git for beginners
 
 ```bash
-git clone https://github.com/065025-DA-/sensor-agentic-workflow.git
+git clone https://github.com/065025-DA/sensor-agentic-workflow.git
 cd sensor-agentic-workflow
 git checkout <your-branch>        # e.g. git checkout archit-analysis-agents
 git pull                          # get the latest before starting

@@ -37,7 +37,7 @@ Clone into `C:\` so the KNIME file paths stay short and identical on every lapto
 
 ```bash
 cd C:\
-git clone https://github.com/065025-DA-/sensor-agentic-workflow.git
+git clone https://github.com/065025-DA/sensor-agentic-workflow.git
 cd sensor-agentic-workflow
 python -m venv .venv
 .venv\Scripts\activate            # Mac: source .venv/bin/activate

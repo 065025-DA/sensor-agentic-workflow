@@ -70,7 +70,7 @@ Five evaluation files, `0E.csv` (no unbalance) to `4E.csv` (strongest), each abo
 1. Install Python 3.11, KNIME 5.x (with the KNIME Python Integration extension), Ollama and Node.js.
 2. Clone and install:
    ```bash
-   git clone https://github.com/065025-DA-/sensor-agentic-workflow.git
+   git clone https://github.com/065025-DA/sensor-agentic-workflow.git
    cd sensor-agentic-workflow
    python -m venv .venv
    # Windows: .venv\Scripts\activate     Mac/Linux: source .venv/bin/activate

@@ -42,7 +42,7 @@ THREADS = ["Vibration_1", "Vibration_2", "Vibration_3"]
 
 | Line | Explanation |
 |---|---|
-| `import knime.scripting.io as knio` | KNIME's bridge: gives the script the node's input tables, output tables and flow variables. |
+| `import knime.scripting.io as knio` (inside `try`) | KNIME's bridge: gives the script the node's input tables, output tables and flow variables. Outside KNIME (for example in pytest) this import fails, `knio` becomes `None`, and only the functions are loaded, so they can be tested. |
 | `import numpy as np` | NumPy: fast maths on arrays, including `np.fft` (the FFT) and `np.hanning` (the Hann window). |
 | `import pandas as pd` | pandas: tables in Python; KNIME tables are converted to pandas and back. |
 | `FS = ...` | sampling rate (samples per second). Taken from a flow variable if one exists, otherwise 4096. |
@@ -135,6 +135,8 @@ This number is one of the two pieces of evidence the Strategy Advisor uses to de
 ---
 
 ## 4.6 The main part: one pass per window
+
+In the script this code sits inside `def main():`, which runs only when `knio` exists, i.e. inside KNIME.
 
 ```python
 df = knio.input_tables[0].to_pandas()

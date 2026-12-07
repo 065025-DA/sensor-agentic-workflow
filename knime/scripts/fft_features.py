@@ -21,12 +21,16 @@
 # Every line is explained in docs/04_FFT_EXPLAINED.md.
 # =============================================================================
 
-import knime.scripting.io as knio
 import numpy as np
 import pandas as pd
 
-FS = float(knio.flow_variables.get("sampling_rate", 4096))      # samples per second
-N = int(knio.flow_variables.get("window_samples", 8192))         # samples per window (2 s)
+try:                                             # inside KNIME this import works ...
+    import knime.scripting.io as knio
+except ImportError:                              # ... outside KNIME (e.g. in pytest) it does not,
+    knio = None                                  # so only the functions below are loaded
+
+FS = float(knio.flow_variables.get("sampling_rate", 4096)) if knio else 4096.0   # samples per second
+N = int(knio.flow_variables.get("window_samples", 8192)) if knio else 8192        # samples per window (2 s)
 THREADS = ["Vibration_1", "Vibration_2", "Vibration_3"]          # the three sensor threads
 
 
@@ -62,22 +66,27 @@ def periodicity(freqs, amps, f_rot, tolerance_hz=1.0):
     return float(at_rotation / total)
 
 
-# ---- main part: run once per window ----------------------------------------
-df = knio.input_tables[0].to_pandas()            # KNIME table -> pandas DataFrame
+# ---- main part: run once per window (only inside KNIME) -----------------
+def main():
+    df = knio.input_tables[0].to_pandas()            # KNIME table -> pandas DataFrame
 
-rows = []
-for window_id, w in df.groupby("window_id"):     # one group = one 2-second window
-    if len(w) < N:                               # skip the incomplete last window
-        continue
-    f_rot = w["Measured_RPM"].mean() / 60.0      # rotation frequency in Hz (RPM / 60)
-    row = {"window_id": int(window_id)}
-    for t in THREADS:
-        freqs, amps = amplitude_spectrum(w[t].to_numpy(), FS)
-        row[f"{t}_amp_1x"] = amplitude_at(freqs, amps, f_rot)         # unbalance indicator
-        row[f"{t}_amp_2x"] = amplitude_at(freqs, amps, 2 * f_rot)
-        row[f"{t}_periodicity"] = periodicity(freqs, amps, f_rot)
-    rows.append(row)
+    rows = []
+    for window_id, w in df.groupby("window_id"):     # one group = one 2-second window
+        if len(w) < N:                               # skip the incomplete last window
+            continue
+        f_rot = w["Measured_RPM"].mean() / 60.0      # rotation frequency in Hz (RPM / 60)
+        row = {"window_id": int(window_id)}
+        for t in THREADS:
+            freqs, amps = amplitude_spectrum(w[t].to_numpy(), FS)
+            row[f"{t}_amp_1x"] = amplitude_at(freqs, amps, f_rot)         # unbalance indicator
+            row[f"{t}_amp_2x"] = amplitude_at(freqs, amps, 2 * f_rot)
+            row[f"{t}_periodicity"] = periodicity(freqs, amps, f_rot)
+        rows.append(row)
 
-out = pd.DataFrame(rows)
-out["window_id"] = out["window_id"].astype("int32")   # KNIME "Number (integer)", same type as in the Joiner
-knio.output_tables[0] = knio.Table.from_pandas(out)   # pandas -> KNIME table
+    out = pd.DataFrame(rows)
+    out["window_id"] = out["window_id"].astype("int32")   # KNIME "Number (integer)", same type as in the Joiner
+    knio.output_tables[0] = knio.Table.from_pandas(out)   # pandas -> KNIME table
+
+
+if knio is not None:
+    main()

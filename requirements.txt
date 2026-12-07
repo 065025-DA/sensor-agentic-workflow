@@ -12,3 +12,4 @@ crewai>=1.0          # the agents
 scipy>=1.11
 scikit-learn>=1.3
 joblib>=1.3
+pytest>=8.0           # tests written with the Superpowers test-driven-development skill

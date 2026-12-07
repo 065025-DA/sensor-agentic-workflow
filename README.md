@@ -88,6 +88,8 @@ Five evaluation files, `0E.csv` (no unbalance) to `4E.csv` (strongest), each abo
    python main.py batch                          # all five files + truth comparison
    ```
 
+**Team guide (start here): [docs/Team_Guide.pdf](docs/Team_Guide.pdf)**: every member's tasks step by step, including the mandatory Superpowers workflow.
+
 Full beginner walkthrough: **[docs/01_STEP_BY_STEP_GUIDE.md](docs/01_STEP_BY_STEP_GUIDE.md)**
 
 ## 5. What one run produces

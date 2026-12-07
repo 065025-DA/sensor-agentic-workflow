@@ -18,19 +18,22 @@ Order: **Divisha → Archit → Sana**. Everyone starts in the morning on the sa
 **Viva:** dataset, FFT line by line (`docs/04`), Random Forest, how the final runs were produced.
 **Push before leaving the college PC, every time.**
 
-## Archit (8 GB laptop): analysis engine and agents
+## Archit (8 GB laptop): the decision-making brain + analysis engine
 **Branch:** `archit-analysis-agents`
 
 | Task | Importance | Time |
 |---|---|---|
-| **KNIME `02_analysis_engine`** (§13.3): speed states, z-scores, Rule Engine applying the agent's decision. Export `.knwf` and push | **core** | 2.5 h |
-| **Agents 1-4 + Jev integration**: configure and test the agent pipeline on his laptop with small models (`llama3.2:1b`, `tev1:0.8b`) and `--reuse-features`; tune the Jev questions and the strategy rule; write the final `.env` used on the college PC | **core** | 2 h |
-| Hand-over to Divisha for the final runs: workflow 02 + `.env` pushed, short "how to run" note | **core** | 0.5 h |
-| Architecture diagram (draw.io); report: Architecture, Speed states and z-scores, Agents and Jev | supporting | 1.5 h |
+| **Strategy decision: "is z-score good enough or need FFT?"** (the central question of the brief): own `src/strategy.py` and the Jev strategy question. Check the evidence (periodicity, speed dependence) on Divisha's real features and justify each thread's choice in writing | **core** | 1 h |
+| **KNIME `02_analysis_engine`** (§13.3): speed states, z-scores, Rule Engine applying the agent's decision. Export `.knwf` and push | **core** | 2 h |
+| **Agent → KNIME link** ("guides the data-modelling engine"): own `src/knime_runner.py`, `control.csv` and KNIME batch mode; prove with a screenshot that changing the method in `control.csv` changes KNIME's flags | **core** | 1 h |
+| **Agents 1-4 + Jev**: configure and test with small models (`llama3.2:1b`, `tev1:0.8b`) and `--reuse-features`; write the final `.env` for the college PC | **core** | 1 h |
+| **Validation and tuning**: after the final runs, compare decisions with the true levels (`runs/batch_results.md`); if 0E is not NORMAL or levels are confused, tune the threshold / states and record what changed and why | **core** | 0.5 h |
+| **Lead the live demo in the viva** (end-to-end walk-through) | **core** | - |
+| Architecture diagram; report: Architecture, Strategy decision, Speed states and z-scores, Agents and Jev | supporting | 1 h |
 
-**8 GB settings:** `-Xmx3g` in `knime.ini`, `CREW_LLM_MODEL=ollama/llama3.2:1b`, `JEV_MODEL=tev1:0.8b`, close Chrome; always `--reuse-features` (never touches the raw data). The big models (`nimble`) run only on the college PC.
+**8 GB settings:** `-Xmx3g` in `knime.ini`, `CREW_LLM_MODEL=ollama/llama3.2:1b`, `JEV_MODEL=tev1:0.8b`, close Chrome; always `--reuse-features`. The big models run only on the college PC.
 
-**Viva:** architecture, how the agents steer KNIME via `control.csv`, Jev questions and probabilities, states vs anomalies.
+**Viva:** why z-score or FFT for each thread, how the agent's decision reaches KNIME (`control.csv` → Rule Engine), Jev probabilities, states vs anomalies, the validation results.
 
 ## Sana (laptop): actions and automation
 **Branch:** `sana-actions-automation`
@@ -70,8 +73,8 @@ Divisha: real features + model in shared/ (by ~1 pm)
 |---|---|---|---|
 | Morning | setup, workflow 01 | install, workflow 02 on sample data | Action Officer, n8n on sample data |
 | **~1 pm** | **push real features + model** | | |
-| Afternoon | workflow 03 report notes | test on real features, **push workflow 02 + .env by ~3 pm** | n8n with Gmail, tested offline |
-| ~3-5 pm | **final full runs, push run folders** | architecture diagram, report | **n8n demo on the college PC** |
+| Afternoon | workflow 03 report notes | strategy check on real features, test, **push workflow 02 + .env by ~3 pm** | n8n with Gmail, tested offline |
+| ~3-5 pm | **final full runs, push run folders** | **validation + tuning** of the results, architecture diagram | **n8n demo on the college PC** |
 | Evening | report sections | report sections | results, charts, compile report |
 | 8 Dec morning | all: merge into `main`, viva practice, submit | | |
 

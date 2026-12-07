@@ -12,7 +12,7 @@ KNIME is the **data-processing and model-development engine**. Three workflows a
 
 > Column names matter. Python reads the output files by name, so type every name exactly as written here (case-sensitive).
 
-**Time needed:** about 15 minutes for 01, 20 minutes for 03, about 1 hour for 02.
+**Time needed:** about 1.5 hours for all three workflows, building them together on one laptop.
 
 ---
 
@@ -28,64 +28,118 @@ How to add a node: type its name in the **Node Repository** search box (left) an
 
 ---
 
-## 13.1 Workflow `01_feature_engine` (3 nodes per file)
+## 13.1 Workflow `01_feature_engine`
 
 ```
-CSV Reader (current_input.csv)    -> Python Script (window_features.py) -> CSV Writer (features_input.csv)
-CSV Reader (current_baseline.csv) -> Python Script (window_features.py) -> CSV Writer (features_baseline.csv)
+CSV Reader (baseline) ──> [Window Features] ──> CSV Writer (features_baseline.csv)
+CSV Reader (input)    ──> [Window Features] ──> CSV Writer (features_input.csv)
+
+Inside the component "Window Features":
+  Column Filter -> Row Filter -> Math Formula ─┬─> GroupBy -> Column Renamer -> Row Filter ─┐
+                                               └─> Python Script (FFT) ─────────────────────┴─> Joiner -> Column Filter
 ```
 
-| # | Node | Settings |
-|---|---|---|
-| 1 | CSV Reader | `...\knime_io\current_input.csv` |
-| 2 | Python Script | delete the template code, paste all of `knime/scripts/window_features.py`; environment **Bundled** |
-| 3 | CSV Writer | `...\knime_io\features_input.csv`, **If file exists: overwrite** |
-| 4-6 | copy nodes 1-3 (select, Ctrl+C, Ctrl+V) | reader: `current_baseline.csv`; writer: `features_baseline.csv` |
+Build the inside chain first on the **input** reader, then turn it into a component and copy it.
 
-What the Python Script node does (each step is commented in the script):
-1. drops the first 40,960 readings (10 s of motor start-up),
-2. cuts the signal into 2-second windows (8,192 readings),
-3. per window: mean and spread of the speed, and the RMS (overall vibration level) of each sensor,
-4. per window and sensor: the **FFT**, giving the height of the 1x and 2x peaks and the periodicity.
+### Node 1. CSV Reader: "Read input"
+- File: `C:\sensor-agentic-workflow\knime_io\current_input.csv`
+- Check that the preview shows the columns `V_in, Measured_RPM, Vibration_1, Vibration_2, Vibration_3`.
 
-Why one Python node: KNIME's standard nodes have no FFT; doing windowing, RMS and FFT in one commented
-script keeps the workflow short and lets every line be explained (`docs/04_FFT_EXPLAINED.md`).
-The script was checked against the reference implementation: identical results.
+### Node 2. Column Filter
+- Include: `Measured_RPM, Vibration_1, Vibration_2, Vibration_3`. Exclude `V_in` (not needed).
 
-**Check:** Execute all; three green nodes per row; `features_input.csv` and `features_baseline.csv` appear in `knime_io`.
-Label each node (double-click the text under it), e.g. "Read raw sensor file", "Windows + RMS + FFT", "Save features".
+### Node 3. Row Filter: "Skip motor start-up"
+- Criterion: **Row number**, operator **greater than**, value **40960**.
+- Why: 10 s x 4096 samples/s = 40960 rows of start-up are dropped (same as `SKIP_SECONDS` in config.py).
 
-Optional for the report: a **Line Plot** after the Python Script node, x = `window_id`, y = `Vibration_1_amp_1x` and `rpm_mean`.
+### Node 4. Math Formula: "Window number"
+- Expression: `floor($$ROWINDEX$$ / 8192)`
+- **Append column**: `window_id`; tick **Convert to Int**.
+- Why: `$$ROWINDEX$$` is the row's position (0, 1, 2, ...). Dividing by 8192 (2 s x 4096) and rounding down gives 0 for the first 8192 rows, 1 for the next 8192, and so on. Every row now knows which 2-second window it belongs to.
+
+### Node 5. GroupBy: "Per-window speed and RMS" (connect from Node 4)
+- Groups tab: group column **`window_id`**.
+- Manual Aggregation tab, add:
+
+| Column | Aggregation |
+|---|---|
+| Measured_RPM | Mean |
+| Measured_RPM | Standard deviation |
+| Measured_RPM | Count |
+| Vibration_1 | Standard deviation |
+| Vibration_2 | Standard deviation |
+| Vibration_3 | Standard deviation |
+
+- Column naming: **Aggregation method (column name)** (default).
+- Why standard deviation = RMS: the RMS of a signal after removing its average is mathematically equal to its standard deviation. So the native GroupBy node computes the "overall vibration level" of each window.
+
+### Node 6. Column Renamer
+| Old name | New name |
+|---|---|
+| Mean(Measured_RPM) | `rpm_mean` |
+| Standard deviation(Measured_RPM) | `rpm_std` |
+| Count(Measured_RPM) | `n_samples` |
+| Standard deviation(Vibration_1) | `Vibration_1_rms` |
+| Standard deviation(Vibration_2) | `Vibration_2_rms` |
+| Standard deviation(Vibration_3) | `Vibration_3_rms` |
+
+### Node 7. Row Filter: "Complete windows only"
+- Column `n_samples`, operator **equals**, value **8192**. (Drops the short last window.)
+
+### Node 8. Python Script: "FFT features" (connect from **Node 4**, not from 7)
+- Open the node, delete the template code, paste the whole of **`knime/scripts/fft_features.py`**.
+- Python environment: **Bundled** (default).
+- Run it once inside the editor (▶). The output should have columns `window_id, Vibration_1_amp_1x, Vibration_1_amp_2x, Vibration_1_periodicity, ...`.
+- Why Python here: KNIME's core nodes have no FFT. The FFT runs **inside KNIME** in this node, using NumPy. Explained line by line in `docs/04_FFT_EXPLAINED.md`.
+
+### Node 9. Joiner
+- Top input: Node 7 (speed + RMS). Bottom input: Node 8 (FFT features).
+- Join columns: `window_id` = `window_id`. Include in output: **matching rows** only (inner join).
+- Duplicate `window_id`: tick "**Merge join columns**".
+
+### Node 10. Column Filter
+- Exclude `n_samples`. Keep everything else.
+- Final columns: `window_id, rpm_mean, rpm_std, Vibration_k_rms, Vibration_k_amp_1x, Vibration_k_amp_2x, Vibration_k_periodicity` (k = 1, 2, 3).
+
+### Make it a component
+Select Nodes 2 to 10, right-click → **Create component** → name it **`Window Features`**. Then:
+- connect it to a **CSV Writer**: file `...\knime_io\features_input.csv`, **If file exists: overwrite**.
+- copy and paste the component, add **CSV Reader** for `...\knime_io\current_baseline.csv`, connect it, and add a **CSV Writer** for `...\knime_io\features_baseline.csv` (overwrite).
+
+### Optional view for the report
+Add a **Line Plot** after the input component: x = `window_id`, y = `Vibration_1_amp_1x` and `rpm_mean`. Screenshot it: it shows the 1x peak following the speed.
+
+**Check:** Execute all (⏩). All nodes turn green and the two feature CSVs appear in `knime_io`. Save.
 
 ---
 
-## 13.2 Workflow `03_model_training` (8 nodes)
+## 13.2 Workflow `03_model_training` (build this second, it creates the model that 02 uses)
 
-`python main.py train-model` first runs workflow 01 on each of 0E..4E and then writes one table,
-`knime_io/features_all_levels.csv`, with two extra columns: `level` (true unbalance level 0-4, from the file name)
-and `block` (30-second block number mod 3).
+First create its inputs: in a terminal run `python main.py train-model --folder data/sample --knime-mode manual`. It copies each sample file in turn and asks you to execute `01_feature_engine` five times (press Enter after each), producing `features_level_0.csv` ... `features_level_4.csv`. It then asks you to run `03_model_training`: build it now, before pressing Enter the last time.
 
 ```
-CSV Reader -> Number to String -> Row Splitter --(test)--> Random Forest Predictor -> Scorer -> CSV Writer x2
-                                              \--(train)-> Random Forest Learner --^ \-> Model Writer
+5 x CSV Reader -> 5 x Constant Value Column -> Concatenate -> Math Formula (block) -> Row Splitter
+     Row Splitter (train) -> Random Forest Learner ─┬─> Model Writer
+     Row Splitter (test)  ─────────────────────────>┴─> Random Forest Predictor -> Scorer -> 2 x CSV Writer
 ```
 
 | # | Node | Settings |
 |---|---|---|
-| 1 | CSV Reader | `...\knime_io\features_all_levels.csv` |
-| 2 | Number to String | column `level` only (the Random Forest needs the target as a category) |
-| 3 | Row Splitter | column `block` **equals** `2` -> first output = **test**, second output = **train** |
-| 4 | Random Forest Learner | input = train. Target: `level`. Features (include only): `rpm_mean`, `Vibration_k_rms`, `Vibration_k_amp_1x`, `Vibration_k_amp_2x` for k = 1, 2, 3. 100 models. Tick **static random seed** |
-| 5 | Random Forest Predictor | model from 4, data = test; keep the column name `Prediction (level)` |
-| 6 | Scorer | first column `level`, second `Prediction (level)` |
-| 7 | CSV Writer | Scorer **top** output -> `...\knime_io\confusion_matrix.csv`, tick **Write row ID**, overwrite |
-| 8 | CSV Writer | Scorer **bottom** output -> `...\knime_io\model_accuracy.csv`, overwrite |
-| 9 | Model Writer | model from 4 -> `...\knime_io\severity_rf_model.zip`, overwrite |
+| 1-5 | CSV Reader x5 | `...\knime_io\features_level_0.csv` ... `features_level_4.csv` |
+| 6-10 | Constant Value Column x5 | new column `level`, type **String**, value `0`, `1`, `2`, `3`, `4` (one per reader) |
+| 11 | Concatenate | click **+** to add ports until it has 5 inputs; connect all five |
+| 12 | Math Formula | expression `floor($window_id$ / 15) - 3 * floor($window_id$ / 45)`, append column `block`, Convert to Int. This numbers 30-second blocks 0, 1, 2, 0, 1, 2 ... |
+| 13 | Row Splitter | column `block` **equals** `2` → first output = **test** (every third block), second output = **train** |
+| 14 | Random Forest Learner | input = train. Target: `level`. Features (include only): `rpm_mean, Vibration_1_rms, Vibration_2_rms, Vibration_3_rms, Vibration_1_amp_1x, Vibration_2_amp_1x, Vibration_3_amp_1x, Vibration_1_amp_2x, Vibration_2_amp_2x, Vibration_3_amp_2x`. Number of models 100. Tick **static random seed**. |
+| 15 | Random Forest Predictor | model from 14, data = test. Keep default prediction column name `Prediction (level)`. |
+| 16 | Scorer | first column `level`, second column `Prediction (level)` |
+| 17 | CSV Writer | Scorer **top** output (confusion matrix) → `...\knime_io\confusion_matrix.csv`, tick **Write row ID**, overwrite |
+| 18 | CSV Writer | Scorer **bottom** output (accuracy statistics) → `...\knime_io\model_accuracy.csv`, overwrite |
+| 19 | Model Writer | model from 14 → `...\knime_io\severity_rf_model.zip`, overwrite |
 
-Why every third 30-second block is the test set: neighbouring 2-second windows are near-copies, and the
-speed changes over a recording, so this split tests on unseen data across all speeds.
+Why a block split: neighbouring 2-second windows are near-copies, so a random split would overstate accuracy. Every third 30-second block is held out for testing, covering all speeds.
 
-**Check:** Execute all; open the Scorer's view (right-click -> view) and note the accuracy.
+**Check:** Execute all. Open the Scorer view (right-click → view) and note the accuracy for the report. Save, then press Enter in the terminal. Python writes `knime_io/severity_model_report.md`.
 
 ---
 

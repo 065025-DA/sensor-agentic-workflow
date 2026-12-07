@@ -15,7 +15,7 @@ Reads `control.csv` (agent decisions) as flow variables. k-Means finds speed sta
 ### `03_model_training`
 Concatenates the features of 0E to 4E with a `level` label, splits by 30-second blocks (every third block = test), trains a Random Forest Learner, scores it (Scorer), writes the model (Model Writer) and the accuracy and confusion matrix.
 
-### `knime/scripts/window_features.py`
+### `knime/scripts/fft_features.py`
 The code inside workflow 01's Python Script node: Hann-windowed NumPy FFT per window and per thread, returning the 1x and 2x amplitudes and periodicity. Explained line by line in `docs/04_FFT_EXPLAINED.md`.
 
 ## B. Python: entry points

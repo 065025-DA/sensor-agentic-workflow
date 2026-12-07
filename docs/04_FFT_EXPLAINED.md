@@ -1,6 +1,6 @@
 # 04. The FFT code, explained line by line
 
-The FFT runs **inside KNIME**, in the **Python Script** node of workflow `01_feature_engine` (component "Window Features"). KNIME's core node set has no FFT node, so the node runs NumPy's FFT on KNIME's own table. The code is `knime/scripts/window_features.py`.
+The FFT runs **inside KNIME**, in the **Python Script** node of workflow `01_feature_engine` (component "Window Features"). KNIME's core node set has no FFT node, so the node runs NumPy's FFT on KNIME's own table. The code is `knime/scripts/fft_features.py`.
 
 This document explains that code completely. Every member of the group should be able to explain it without notes.
 
@@ -31,27 +31,25 @@ Because 31.7 Hz is far below 2048 Hz, there is no aliasing. (The UCI fan dataset
 ## 4.2 Imports and settings
 
 ```python
+import knime.scripting.io as knio
 import numpy as np
 import pandas as pd
-try:
-    import knime.scripting.io as knio
-except ImportError:
-    knio = None
-FS = 4096
-WINDOW = 8192
-SKIP = 40960
+
+FS = float(knio.flow_variables.get("sampling_rate", 4096))
+N = int(knio.flow_variables.get("window_samples", 8192))
 THREADS = ["Vibration_1", "Vibration_2", "Vibration_3"]
 ```
 
 | Line | Explanation |
 |---|---|
+| `import knime.scripting.io as knio` (inside `try`) | KNIME's bridge: gives the script the node's input tables, output tables and flow variables. Outside KNIME (for example in pytest) this import fails, `knio` becomes `None`, and only the functions are loaded, so they can be tested. |
 | `import numpy as np` | NumPy: fast maths on arrays, including `np.fft` (the FFT) and `np.hanning` (the Hann window). |
 | `import pandas as pd` | pandas: tables in Python; KNIME tables are converted to pandas and back. |
-| `import knime.scripting.io as knio` (inside `try`) | KNIME's bridge to the node's input and output tables. Outside KNIME (in pytest) the import fails, `knio` becomes `None`, and only the functions are loaded so they can be tested. |
-| `FS = 4096` | sampling rate: 4,096 readings per second. |
-| `WINDOW = 8192` | readings per window: 2 s x 4096 = 8192. |
-| `SKIP = 40960` | readings dropped at the start: 10 s of motor start-up. |
-| `THREADS` | the three sensor columns to analyse. |
+| `FS = ...` | sampling rate (samples per second). Taken from a flow variable if one exists, otherwise 4096. |
+| `N = ...` | samples per window: 2 s x 4096 = 8192. |
+| `THREADS = ...` | the three sensor columns to analyse. |
+
+---
 
 ## 4.3 `amplitude_spectrum(signal, fs)`
 
@@ -136,65 +134,58 @@ This number is one of the two pieces of evidence the Strategy Advisor uses to de
 
 ---
 
-## 4.6 From raw readings to one row per window
+## 4.6 The main part: one pass per window
+
+In the script this code sits inside `def main():`, which runs only when `knio` exists, i.e. inside KNIME.
 
 ```python
-def window_row(window_id, rpm, signals, fs=FS):
-    rpm_mean = float(np.mean(rpm))
-    f_rot = rpm_mean / 60.0
-    row = {"window_id": int(window_id), "rpm_mean": rpm_mean, "rpm_std": float(np.std(rpm))}
-    for t, x in signals.items():
-        x = np.asarray(x, dtype=float)
-        row[f"{t}_rms"] = float(np.sqrt(np.mean((x - x.mean()) ** 2)))
-        freqs, amps = amplitude_spectrum(x, fs)
+df = knio.input_tables[0].to_pandas()
+rows = []
+for window_id, w in df.groupby("window_id"):
+    if len(w) < N:
+        continue
+    f_rot = w["Measured_RPM"].mean() / 60.0
+    row = {"window_id": int(window_id)}
+    for t in THREADS:
+        freqs, amps = amplitude_spectrum(w[t].to_numpy(), FS)
         row[f"{t}_amp_1x"] = amplitude_at(freqs, amps, f_rot)
         row[f"{t}_amp_2x"] = amplitude_at(freqs, amps, 2 * f_rot)
         row[f"{t}_periodicity"] = periodicity(freqs, amps, f_rot)
-    return row
-
-def build_features(df):
-    df = df.iloc[SKIP:]
-    n_windows = len(df) // WINDOW
-    ...
-    for i in range(n_windows):
-        a, b = i * WINDOW, (i + 1) * WINDOW
-        rows.append(window_row(i, rpm[a:b], {t: s[a:b] for t, s in sig.items()}))
+    rows.append(row)
+out = pd.DataFrame(rows)
+out["window_id"] = out["window_id"].astype("int32")
+knio.output_tables[0] = knio.Table.from_pandas(out)
 ```
 
 | Line | Explanation |
 |---|---|
-| `rpm_mean = ...` | average speed in this 2-second window |
-| `f_rot = rpm_mean / 60.0` | revolutions per minute / 60 = revolutions per second = rotation frequency in Hz. Using the measured speed means the code always looks in the right place, even though the speed changes |
-| `rpm_std` | how much the speed changed inside the window |
-| `_rms = sqrt(mean((x - mean)^2))` | RMS: the overall vibration level of the window, used by the **z-score method** |
-| `amplitude_spectrum(...)` | the spectrum of this sensor in this window |
-| `_amp_1x` | height of the once-per-turn peak: **the unbalance indicator**, used by the **FFT method** |
+| `df = knio.input_tables[0].to_pandas()` | takes the KNIME table arriving at the node (all readings, each tagged with `window_id` by the Math Formula node) as a pandas table |
+| `for window_id, w in df.groupby("window_id")` | loops over the 2-second windows; `w` holds the 8192 readings of one window |
+| `if len(w) < N: continue` | skips the incomplete last window |
+| `f_rot = ... / 60.0` | average RPM of the window divided by 60 = rotation frequency in Hz. Using the measured speed means the code always looks in the right place, even though the speed changes |
+| `for t in THREADS` | repeats the analysis for each sensor thread |
+| `amplitude_spectrum(...)` | the spectrum of this thread in this window |
+| `_amp_1x` | height of the once-per-turn peak: **the unbalance indicator** |
 | `_amp_2x` | twice-per-turn peak (misalignment or looseness would raise it); a model feature |
-| `_periodicity` | how rhythmic the signal is; evidence for the z-score-or-FFT decision |
-| `df.iloc[SKIP:]` | drops the first 10 seconds (motor start-up) |
-| `len(df) // WINDOW` | number of complete 2-second windows (the incomplete tail is dropped) |
-| `a, b = i * WINDOW, (i + 1) * WINDOW` | first and last reading of window `i` |
-
-At the end of the script, only inside KNIME: `knio.input_tables[0].to_pandas()` takes the table from the CSV Reader,
-`build_features` computes the windows, and `knio.output_tables[0] = knio.Table.from_pandas(...)` hands the result back to KNIME.
+| `_periodicity` | how rhythmic the window is; evidence for the strategy decision |
+| `out = pd.DataFrame(rows)` | one row per window |
+| `astype("int32")` | makes `window_id` a KNIME integer, matching the GroupBy branch so the Joiner can match them |
+| `knio.output_tables[0] = ...` | hands the table back to KNIME as the node's output |
 
 ## 4.7 How the FFT result becomes a decision
 
-1. In KNIME `01_feature_engine`, the Python Script node writes one row per window with speed, RMS and these FFT features.
+1. In KNIME `01_feature_engine`, the Joiner combines these FFT features with the per-window speed and RMS from the GroupBy node.
 2. In KNIME `02_analysis_engine`, the Math Formula nodes compute z = (amp_1x - mean_healthy) / std_healthy, using healthy windows **of the same speed state** (from k-Means).
 3. The Rule Engine flags a window when z > 3 **if the Strategy Advisor chose FFT for that thread** (`control.csv`).
 4. The share of flagged windows goes to the Jev decision model, which returns P(unbalanced) and severity.
 
 ## 4.8 Try it yourself (good for the viva)
 
-Run in the project folder (it loads the functions from the KNIME script):
+Paste into any Python (the functions are the same as in `knime/scripts/fft_features.py`; this copy runs outside KNIME):
 
 ```python
 import numpy as np
-import importlib.util
-spec = importlib.util.spec_from_file_location("wf", "knime/scripts/window_features.py")
-wf = importlib.util.module_from_spec(spec); spec.loader.exec_module(wf)
-amplitude_spectrum, amplitude_at = wf.amplitude_spectrum, wf.amplitude_at
+from reference_python.fft_analysis import amplitude_spectrum, amplitude_at
 fs = 4096
 t = np.arange(8192) / fs                          # 2 seconds of time stamps
 x = 0.5*np.sin(2*np.pi*25*t) + 0.2*np.sin(2*np.pi*50*t) + 3

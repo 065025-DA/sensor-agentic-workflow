@@ -116,7 +116,7 @@ An example of the format is in [examples/sample_run_3E](examples/sample_run_3E/0
 | Item | What it does |
 |---|---|
 | `knime/workflows/*.knwf` | the three exported KNIME workflows (added after building) |
-| `knime/scripts/window_features.py` | FFT code inside KNIME's Python Script node, explained line by line in [docs/04](docs/04_FFT_EXPLAINED.md) |
+| `knime/scripts/fft_features.py` | FFT code inside KNIME's Python Script node, explained line by line in [docs/04](docs/04_FFT_EXPLAINED.md) |
 | `shared/` | small real-data outputs from the college computer (features, model), so 8 GB laptops skip the raw data |
 | `config.py` | every setting in one place |
 | `main.py` | command line: check, train-model, run, batch, make-sample |

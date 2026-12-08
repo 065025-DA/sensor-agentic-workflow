@@ -21,3 +21,14 @@ The first two screenshots show outputs, not explicit skill invocation. The revie
 - [Review and test evidence](../reviews/2026-12-07-sensor-workflow-integration-review.md)
 - [Implementation commit](https://github.com/065025-DA/sensor-agentic-workflow/commit/f8c284289bf2c1a042194a1987b6fa64a019c873)
 - [Architecture commit](https://github.com/065025-DA/sensor-agentic-workflow/commit/81eb137ea1166f282cd021ce9d68a30140eaa4eb)
+
+---
+
+# Sana — Superpowers screenshot evidence
+
+Date: 8 December 2026. Branch: `sana-actions-automation`. Taken from Sana's Claude Code session.
+
+| Screenshot filename | What it demonstrates |
+|---|---|
+| sana_01_brainstorming_design_and_writing_plans.png | After brainstorming, the design was written to `docs/superpowers/specs/2026-12-08-sana-actions-automation-design.md` and committed; the `superpowers:writing-plans` skill is then shown being loaded. |
+| sana_02_plan_and_execution_choice.png | The finished 5-task plan (test-first Action Officer, n8n, cross-check and results, report, final checks) and the choice between native and subagent-driven execution. |

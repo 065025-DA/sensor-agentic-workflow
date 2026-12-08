@@ -143,13 +143,64 @@ def chart_decisions(table, path):
     plt.close(fig)
 
 
+VALIDATION_SOURCE = "Archit's validation run (3E, KNIME 02)"
+
+
+def validation_table(csv_path):
+    """
+    Archit's control-switch experiment on 3E (results/archit_validation_summary.csv):
+    KNIME 02 was run twice on the same 837 windows, once with FFT for all sensors and
+    once with sensor 1 switched to the z-score. Returns the share of windows flagged
+    in each run, per sensor and for "any sensor", as percentages.
+    """
+    raw = pd.read_csv(csv_path, dtype={"sensor": str})
+    return pd.DataFrame({
+        "sensor": [f"Sensor {s}" if s.isdigit() else "Any sensor" for s in raw["sensor"]],
+        "windows": raw["windows"],
+        "all_fft_flags": raw["fft_flags"],
+        "sensor1_zscore_flags": raw["switched_flags"],
+        "all_fft_pct": raw["fft_flags"] / raw["windows"] * 100,
+        "sensor1_zscore_pct": raw["switched_flags"] / raw["windows"] * 100,
+        "source": VALIDATION_SOURCE,
+    })
+
+
+def chart_validation(table, path):
+    """Grouped bars: windows flagged with all-FFT vs with sensor 1 switched to the z-score."""
+    fig, ax = plt.subplots(figsize=(7, 4))
+    x = range(len(table))
+    for offset, col, color, label in ((-0.2, "all_fft_pct", ORANGE, "all sensors FFT (1x peak)"),
+                                      (0.2, "sensor1_zscore_pct", BLUE, "sensor 1 switched to z-score (RMS)")):
+        ax.bar([i + offset for i in x], table[col], width=0.38, color=color, label=label,
+               edgecolor="white", linewidth=2)
+    # Label only sensor 1, the one sensor whose method was changed.
+    for offset, col in ((-0.2, "all_fft_pct"), (0.2, "sensor1_zscore_pct")):
+        ax.annotate(f"{table[col][0]:.1f} %", (offset, table[col][0]), textcoords="offset points",
+                    xytext=(0, 4), ha="center", color=INK, fontsize=9)
+    ax.set_xticks(list(x), table["sensor"])
+    ax.set_ylabel("windows flagged (%)", color=MUTED)
+    ax.set_ylim(0, 100)
+    ax.set_title("3E, 837 windows: effect of the method choice on KNIME's flags", color=INK, loc="left")
+    ax.legend(frameon=False, loc="upper left", fontsize=9)
+    ax.text(0, -0.2, f"Source: {VALIDATION_SOURCE}, results/archit_validation_summary.csv",
+            transform=ax.transAxes, color=MUTED, fontsize=8)
+    _style(ax)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     results = Path(config.PROJECT_ROOT) / "results"
     (results / "charts").mkdir(parents=True, exist_ok=True)
     table = build_table(results / "final_runs")
-    table.to_excel(results / "results_table.xlsx", index=False)
+    validation = validation_table(results / "archit_validation_summary.csv")
+    with pd.ExcelWriter(results / "results_table.xlsx") as writer:
+        table.to_excel(writer, sheet_name="final runs", index=False)
+        validation.to_excel(writer, sheet_name="Archit validation 3E", index=False)
     chart_anomaly_rates(table, results / "charts" / "anomaly_rate_by_level.png")
     chart_decisions(table, results / "charts" / "decision_vs_true_level.png")
+    chart_validation(validation, results / "charts" / "validation_3E_fft_vs_zscore.png")
+    print(validation.round(1).to_string(index=False))
     pending = int((table == PENDING).to_numpy().sum())
     print(table.to_string(index=False))
     print(f"\n{pending} cells PENDING -> results/results_table.xlsx and results/charts/")

@@ -53,3 +53,28 @@ def test_build_table_uses_final_runs_when_present(tmp_path):
     assert table.loc["4E.csv", "zscore_anomaly_rate"] == 0.5
     assert table.loc["0E.csv", "zscore_anomaly_rate"] == PENDING   # its run folder is missing
     assert table.loc["2E.csv", "action"] == PENDING                # not in batch_results.md
+
+
+# ---------- Archit's validation run (3E, control-switch experiment) ----------
+
+from tools.make_results import validation_table
+
+VALIDATION_CSV = """sensor,fft_flags,switched_flags,windows
+1,607,184,837
+2,408,408,837
+3,598,598,837
+any,672,696,837
+"""
+
+
+def test_validation_table_turns_flag_counts_into_percentages(tmp_path):
+    path = tmp_path / "archit_validation_summary.csv"
+    path.write_text(VALIDATION_CSV, encoding="utf-8")
+
+    table = validation_table(path).set_index("sensor")
+
+    assert list(table.index) == ["Sensor 1", "Sensor 2", "Sensor 3", "Any sensor"]
+    assert round(table.loc["Sensor 1", "all_fft_pct"], 1) == 72.5          # 607 / 837
+    assert round(table.loc["Sensor 1", "sensor1_zscore_pct"], 1) == 22.0   # 184 / 837
+    assert round(table.loc["Any sensor", "all_fft_pct"], 1) == 80.3        # 672 / 837
+    assert (table["source"] == "Archit's validation run (3E, KNIME 02)").all()

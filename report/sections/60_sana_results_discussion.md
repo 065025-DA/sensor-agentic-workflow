@@ -15,6 +15,27 @@ any of the three sensors had z > 3 in the speed state of that window.
 
 ![Share of windows flagged by each method, by unbalance level](results/charts/anomaly_rate_by_level.png){width=85%}
 
+Until the final runs became available, the effect of the method choice was shown with **Archit's validation run**
+(`results/archit_validation_summary.csv`, `docs/validation.md`). KNIME workflow 02 was executed twice on the same
+837 windows of 3E: once with FFT selected for all three sensors, and once with only sensor 1 switched to the z-score of
+the RMS through `control.csv`. These numbers came from one file (3E, high unbalance) and from a manual KNIME
+execution, not from the final agentic runs.
+
+| Sensor | Windows flagged, all sensors FFT | Windows flagged, sensor 1 switched to z-score |
+|---|---:|---:|
+| Sensor 1 | 607 (72.5 %) | 184 (22.0 %) |
+| Sensor 2 | 408 (48.7 %) | 408 (48.7 %) |
+| Sensor 3 | 598 (71.4 %) | 598 (71.4 %) |
+| Any sensor | 672 (80.3 %) | 696 (83.2 %) |
+
+![Archit's validation run on 3E: windows flagged with FFT and with sensor 1 switched to the z-score](results/charts/validation_3E_fft_vs_zscore.png){width=85%}
+
+On the high-unbalance file, the FFT 1x feature flagged 72.5 % of sensor 1's windows against 22.0 % for the RMS
+z-score, so the FFT was far more sensitive on that sensor; sensors 2 and 3, whose method was not changed, gave
+identical flags in both runs, which confirmed that the agent's choice in `control.csv` was the only thing that changed
+KNIME's result. The share of windows flagged by any sensor rose slightly (80.3 % to 83.2 %), because the z-score
+flagged some windows on sensor 1 that no sensor flagged under the FFT setting.
+
 An independent calculation on the real KNIME features, made before the final runs (Archit,
 `docs/strategy_justification.md`), already compared the two methods on held-out 30-second blocks (270 windows per
 level, percentage of windows flagged, RMS z-score / FFT 1x z-score):

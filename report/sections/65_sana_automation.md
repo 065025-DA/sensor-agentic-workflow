@@ -8,7 +8,7 @@ The workflow was automated in n8n with eight nodes (`n8n/sensor_workflow.json`):
 | 2 | Schedule Trigger | starts a run every hour when the workflow is active |
 | 3 | HTTP Request | POST to the Flask API `http://localhost:5000/run`, which ran the five agents and the KNIME workflows |
 | 4 | If "Is it CRITICAL?" | tested `action.level` |
-| 5 | Gmail / e-mail | sent the alert "URGENT: shaft unbalance" with the file, probability, severity and run folder |
+| 5 | Send Email (Gmail) | sent the alert "URGENT: shaft unbalance" with the file, probability, severity and run folder |
 | 6 | If "Is it WATCH?" | tested `action.level` on the remaining results |
 | 7 | Edit Fields "WATCH notice" | recorded the notice |
 | 8 | Edit Fields "NORMAL log" | recorded the normal result and operating state |

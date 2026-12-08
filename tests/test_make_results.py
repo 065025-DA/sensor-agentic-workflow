@@ -78,3 +78,27 @@ def test_validation_table_turns_flag_counts_into_percentages(tmp_path):
     assert round(table.loc["Sensor 1", "sensor1_zscore_pct"], 1) == 22.0   # 184 / 837
     assert round(table.loc["Any sensor", "all_fft_pct"], 1) == 80.3        # 672 / 837
     assert (table["source"] == "Archit's validation run (3E, KNIME 02)").all()
+
+
+# ---------- simulated runs must never become results ----------
+
+def _final_runs_with_4E(tmp_path, log_text):
+    (tmp_path / "batch_results.md").write_text(BATCH_MD, encoding="utf-8")
+    run = tmp_path / "2026-12-08_15-05-00"
+    run.mkdir()
+    pd.DataFrame({"z_rms_1": [5], "z_rms_2": [0], "z_rms_3": [0],
+                  "z_fft_1": [5], "z_fft_2": [0], "z_fft_3": [0]}).to_csv(run / "window_results.csv", index=False)
+    (run / "03_signal_analyst.md").write_text(log_text, encoding="utf-8")
+
+
+def test_simulated_run_is_not_used_as_a_result(tmp_path):
+    _final_runs_with_4E(tmp_path, "- Engine: SIMULATED (Python stand-in, not KNIME - testing only)")
+    row = build_table(tmp_path).set_index("file").loc["4E.csv"]
+    assert row["action"] == "SIMULATED run (not used)"
+    assert row["p_unbalanced"] == PENDING and row["fft_anomaly_rate"] == PENDING
+
+
+def test_row_without_its_run_folder_stays_pending(tmp_path):
+    _final_runs_with_4E(tmp_path, "- Engine: KNIME batch")
+    row = build_table(tmp_path).set_index("file").loc["0E.csv"]       # 0E's folder was never copied
+    assert row["action"] == PENDING and row["p_unbalanced"] == PENDING

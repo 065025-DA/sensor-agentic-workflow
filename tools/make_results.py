@@ -71,9 +71,18 @@ def build_table(final_runs_dir):
     for i, name in enumerate(table["file"]):
         if name not in batch.index:
             continue
+        run_dir = final_runs_dir / batch.at[name, "run_folder"]
+        # Use a row only if its run folder was copied too, so we can check how it was made.
+        if not run_dir.is_dir():
+            continue
+        # A run made with the KNIME stand-in says SIMULATED in its agent logs:
+        # such numbers are for testing only and must never become results.
+        if any("SIMULATED" in md.read_text(encoding="utf-8") for md in run_dir.glob("*.md")):
+            table.at[i, "action"] = "SIMULATED run (not used)"
+            continue
         for col in ("p_unbalanced", "severity", "action", "run_folder"):
             table.at[i, col] = batch.at[name, col]
-        windows_file = final_runs_dir / batch.at[name, "run_folder"] / "window_results.csv"
+        windows_file = run_dir / "window_results.csv"
         if windows_file.exists():
             z_rate, fft_rate = anomaly_rates(pd.read_csv(windows_file))
             table.at[i, "zscore_anomaly_rate"], table.at[i, "fft_anomaly_rate"] = z_rate, fft_rate

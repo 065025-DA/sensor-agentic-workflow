@@ -43,9 +43,25 @@ def compare_features(knime_table, python_table, features):
 
 
 def main():
-    knime = pd.read_csv(config.SHARED_DIR / "features_level_0.csv").head(N_WINDOWS)
-    # Read only the start-up + 5 windows (10 s), not the whole 28-minute file.
-    raw = load_sensor_file(config.DATA_DIR / "0E.csv", max_seconds=N_WINDOWS * config.WINDOW_SECONDS)
+    out = Path(config.PROJECT_ROOT) / "docs" / "cross_check.md"
+    knime_file = config.SHARED_DIR / "features_level_0.csv"
+    raw_file = config.DATA_DIR / "0E.csv"
+
+    # On a laptop without the raw data: leave a clearly marked gap instead of crashing,
+    # and never overwrite a real result that is already there.
+    missing = [str(p) for p in (knime_file, raw_file) if not p.exists()]
+    if missing:
+        print(f"cross-check skipped, missing: {', '.join(missing)}")
+        if not out.exists():
+            out.write_text("# Cross-check: KNIME features vs the Python reference\n\n"
+                           "[PENDING: 0E.csv download (or shared/features_level_0.csv) — Sana; "
+                           "then run `python -m tools.cross_check`]\n", encoding="utf-8")
+        return
+
+    knime = pd.read_csv(knime_file).head(N_WINDOWS)
+    # load_sensor_file skips the 10-second start-up, then reads the next 10 s (5 windows),
+    # not the whole 28-minute file.
+    raw = load_sensor_file(raw_file, max_seconds=N_WINDOWS * config.WINDOW_SECONDS)
     python = build_window_table(raw).head(N_WINDOWS)
 
     table = compare_features(knime, python, FEATURES)
@@ -73,7 +89,6 @@ def main():
         "the Python RMS divides by n, a relative difference of about 0.006 % for 8192 readings. "
         "Small differences in the FFT peak search may also appear.",
     ]
-    out = Path(config.PROJECT_ROOT) / "docs" / "cross_check.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"largest difference {worst:.4f} % -> {out}")
 

@@ -25,3 +25,31 @@ def test_compare_features_matches_rows_by_window_id_not_position():
     out = compare_features(knime, ref, ["Vibration_1_rms"])
 
     assert (out.abs_diff == 0).all()
+
+
+# ---------- missing input files must give a PENDING gap, not a crash ----------
+
+import config
+from tools import cross_check
+
+
+def _point_paths_at(tmp_path, monkeypatch):
+    (tmp_path / "docs").mkdir()
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")      # no 0E.csv in here
+    monkeypatch.setattr(config, "SHARED_DIR", tmp_path / "shared")
+
+
+def test_missing_0E_writes_pending_doc_instead_of_crashing(tmp_path, monkeypatch):
+    _point_paths_at(tmp_path, monkeypatch)
+    cross_check.main()                                                 # must not raise
+    doc = (tmp_path / "docs" / "cross_check.md").read_text(encoding="utf-8")
+    assert "[PENDING: 0E.csv" in doc
+
+
+def test_missing_0E_never_overwrites_an_existing_result(tmp_path, monkeypatch):
+    _point_paths_at(tmp_path, monkeypatch)
+    doc = tmp_path / "docs" / "cross_check.md"
+    doc.write_text("real result", encoding="utf-8")
+    cross_check.main()
+    assert doc.read_text(encoding="utf-8") == "real result"

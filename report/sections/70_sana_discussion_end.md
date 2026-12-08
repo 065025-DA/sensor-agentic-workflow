@@ -5,7 +5,7 @@
 55.6 % against 0 % on sensor 1 at level 2, and 78.2 % against 27.0 % at level 3), while flagging few healthy windows
 (at most 1.85 %). This agreed with the physics: an unbalance acts once per revolution and therefore raises the peak at
 the rotation frequency, whereas the overall vibration level is dominated by the speed. At the severe level the RMS
-z-score also flagged almost every window, because the unbalance was then large enough to raise the overall level.
+z-score also flagged most windows (100 % on sensors 1 and 2, 68.9 % on sensor 3), because the unbalance was then large enough to raise the overall level.
 [PENDING: confirm with the final-run anomaly rates in section 7.1 — Sana, after Divisha's final runs]
 
 **Which level was hardest?** The slight unbalance (level 1) was hardest for the anomaly rates: its 1x amplitude was
@@ -37,7 +37,7 @@ committed to each member's branch:
 | Archit | `docs/superpowers/specs/2026-12-07-sensor-workflow-integration-design.md` | `docs/superpowers/plans/2026-12-07-sensor-workflow-integration.md` | `tests/test_strategy.py`, `test_knime_runner.py`, `test_jev_client.py` and others | `docs/superpowers/reviews/2026-12-07-sensor-workflow-integration-review.md`; screenshots in `docs/superpowers/screenshots/` |
 | Sana | `docs/superpowers/specs/2026-12-08-sana-actions-automation-design.md` | `docs/superpowers/plans/2026-12-08-sana-actions-automation.md` | `tests/test_actions.py`, `test_cross_check.py`, `test_make_results.py` | `docs/superpowers/reviews/2026-12-08-sana-actions-automation-review.md` |
 
-At the time of writing the whole project had 110 automated tests, all passing.
+At the time of writing the whole project had 115 automated tests, all passing.
 
 # 10. Limitations and future work
 

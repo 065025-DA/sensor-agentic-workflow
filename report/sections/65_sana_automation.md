@@ -22,6 +22,10 @@ fallbacks). Runs made in this way were labelled SIMULATED in their logs and were
 automation, never as results. In this mode the API returned NORMAL for 0E (P = 0.00), WATCH for 2E (P = 0.93,
 moderate) and CRITICAL for 4E (P = 1.00, severe), so all three n8n branches were exercised.
 
-[PENDING: n8n screenshots — canvas, NORMAL execution (0E), CRITICAL execution (4E) and the alert e-mail — Sana]
+![n8n canvas after a CRITICAL run on 4E (light mode)](results/screenshots/n8n/01_canvas_and_critical_run.png){width=100%}
+
+![n8n run on 0E ending in the NORMAL branch (light mode)](results/screenshots/n8n/02_normal_run_0E.png){width=100%}
+
+![Alert e-mail received for 4E: "4E.csv P = 1, severity severe"](results/screenshots/n8n/03_critical_alert_email.jpeg){width=35%}
 
 [PENDING: final n8n demonstration on the college computer with the full models — Sana and Divisha]

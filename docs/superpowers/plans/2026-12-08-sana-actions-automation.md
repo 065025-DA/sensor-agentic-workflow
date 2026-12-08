@@ -76,7 +76,7 @@
 
 **Files:** Create `report/Sensor_Agentic_Workflow_Report.docx`, `report/Sensor_Agentic_Workflow_Report.pdf`, `report/viva_sheet.md`.
 
-- [ ] **Step 1:** Build the report from docs/11 sections, using: Divisha's sections (`docs/divisha/` / her report notes), Archit's (`docs/archit_report_sections.md`, `docs/strategy_justification.md`, `docs/validation.md`), Sana's own (Introduction, Objectives from docs/09, Decision and actions from `docs/action_rules.md`, Automation, Results, Discussion, Superpowers use from every `docs/superpowers/`, Limitations from docs/10, Conclusion, References, Appendices). Every missing number: `[PENDING: … — from …]`, highlighted.
+- [ ] **Step 1:** Build the report from docs/11 sections, using: Divisha's sections (`docs/divisha/report_sections.md`), Archit's (`docs/archit_report_sections.md`, `docs/strategy_justification.md`, `docs/validation.md`), Sana's own (Introduction, Objectives from docs/09, Decision and actions from `docs/action_rules.md`, Automation, Results, Discussion, Superpowers use from every `docs/superpowers/`, Limitations from docs/10, Conclusion, References, Appendices). Every missing number: `[PENDING: … — from …]`, highlighted.
 - [ ] **Step 2:** Convert to PDF (LibreOffice `soffice --headless --convert-to pdf` if available; else note PENDING). Open-check: page count > 0, all headings present.
 - [ ] **Step 3:** `report/viva_sheet.md`: one page from docs/10 plus Sana's viva points (Part 6.6). Commit `"Final report draft with marked gaps"`.
 

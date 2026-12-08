@@ -33,15 +33,39 @@ import config
 
 def thread_evidence(baseline_table):
     """Return {thread: {"periodicity": .., "speed_dependence": ..}}."""
+    if baseline_table.empty:
+        raise ValueError("Healthy baseline is empty.")
+
+    def finite_column(name):
+        if name not in baseline_table:
+            raise ValueError(f"Healthy baseline is missing {name}.")
+        column = baseline_table[name]
+        if any(isinstance(value, (bool, np.bool_)) for value in column):
+            raise ValueError(f"Healthy baseline {name} must be numeric.")
+        try:
+            values = np.asarray(column, dtype=float)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"Healthy baseline {name} must be numeric.") from error
+        if not np.isfinite(values).all():
+            raise ValueError(f"Healthy baseline {name} must be finite.")
+        return values
+
+    rpm = finite_column("rpm_mean")
     evidence = {}
     for col in config.VIBRATION_COLUMNS:
-        periodicity = float(np.median(baseline_table[f"{col}_periodicity"]))
-        corr = float(np.corrcoef(baseline_table[f"{col}_rms"], baseline_table["rpm_mean"])[0, 1])
-        if np.isnan(corr):
-            corr = 0.0
+        periodicity = finite_column(f"{col}_periodicity")
+        if ((periodicity < 0) | (periodicity > 1)).any():
+            raise ValueError(f"Healthy baseline {col}_periodicity must be in [0, 1].")
+        rms = finite_column(f"{col}_rms")
+        defined = len(rpm) >= 2 and bool((rpm != rpm[0]).any() and (rms != rms[0]).any())
+        correlation = float(np.corrcoef(rms, rpm)[0, 1]) if defined else 0.0
+        if not np.isfinite(correlation):
+            raise ValueError(f"Could not compute finite speed dependence for {col}.")
         evidence[col] = {
-            "periodicity": round(periodicity, 3),
-            "speed_dependence": round(corr, 3),
+            "periodicity": float(np.median(periodicity)),
+            "speed_dependence": correlation,
+            "correlation_defined": defined,
+            "pair_count": len(rpm),
         }
     return evidence
 
@@ -57,13 +81,18 @@ def rule_recommendation(ev):
 
 def evidence_as_text(thread, ev):
     """Plain-English 'state' handed to the Jev decision model."""
+    correlation = (
+        str(ev["speed_dependence"])
+        if ev.get("correlation_defined", True)
+        else "undefined (insufficient pairs or constant RPM/RMS)"
+    )
     return (
         f"Sensor thread {thread} on a rotating shaft (vibration sensor, sampled at "
         f"{config.SAMPLING_RATE_HZ} Hz, analysed in {config.WINDOW_SECONDS:.0f}-second windows). "
         f"Measured on healthy baseline data: periodicity = {ev['periodicity']} "
         f"(share of signal energy at the rotation frequency and its harmonics; "
         f"above {config.PERIODICITY_THRESHOLD} means strongly periodic). "
-        f"Correlation between vibration level and RPM = {ev['speed_dependence']} "
+        f"Correlation between vibration level and RPM = {correlation} "
         f"(above {config.SPEED_DEPENDENCE_THRESHOLD} in absolute value means the level depends on speed). "
         f"An unbalance fault adds vibration exactly at the rotation frequency."
     )

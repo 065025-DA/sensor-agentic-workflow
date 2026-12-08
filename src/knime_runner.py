@@ -26,9 +26,13 @@ Three ways to start KNIME (config.KNIME_MODE):
                without KNIME. Every run log says SIMULATED if this was used.
 """
 
+import errno
+import math
+import os
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -75,57 +79,151 @@ def write_control(methods=None):
     return row
 
 
+class KnimeBusyError(RuntimeError):
+    """Another inference run holds the shared KNIME I/O directory."""
+
+
+@contextmanager
+def io_lock():
+    """Hold a process-wide advisory file lock for one I/O transaction."""
+    path = io_path(".inference.lock").resolve()
+    with path.open("a+b") as stream:
+        stream.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            raise KnimeBusyError(f"KNIME I/O directory is busy: {path.parent}") from error
+        yield
+
+
+def _check_analysis_control():
+    control_path = io_path("control.csv")
+    try:
+        control = pd.read_csv(control_path)
+        valid = (
+            len(control) == 1
+            and all(control.at[0, f"method_{i}"] in ("fft", "zscore") for i in (1, 2, 3))
+            and math.isfinite(float(control.at[0, "z_threshold"]))
+        )
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        raise RuntimeError("Cannot read a valid analysis control.csv.") from error
+    if not valid:
+        raise RuntimeError("Invalid analysis control.csv: set three methods and a finite threshold.")
+
+
 def run_workflow(name):
-    """Run one KNIME workflow in the configured mode; return a short status text."""
-    started = time.time()
+    """Run a workflow and accept only files recreated by the current stage."""
     mode = config.KNIME_MODE
-
-    if mode == "simulate":
-        from tests.simulate_knime import simulate
-        simulate(name)
-        status = "SIMULATED (Python stand-in, not KNIME - testing only)"
-
-    elif mode == "manual":
-        print(f"\n>>> In KNIME, open workflow '{name}', click 'Execute all' (double arrow), "
-              f"wait until every node is green, then press Enter here.")
-        input()
-        status = "KNIME (run manually in the KNIME window)"
-
-    else:  # batch
+    if mode not in ("batch", "manual", "simulate"):
+        raise RuntimeError(f"Unknown KNIME mode: {mode}")
+    if name not in EXPECTED_OUTPUTS:
+        raise RuntimeError(f"Unknown KNIME workflow: {name}")
+    if name == config.WORKFLOW_ANALYSIS:
+        _check_analysis_control()
+        if mode != "simulate" and not io_path("severity_rf_model.zip").is_file():
+            raise FileNotFoundError("KNIME analysis requires severity_rf_model.zip.")
+    if mode == "batch":
         workflow_dir = config.KNIME_WORKFLOWS_DIR / name
-        command = [
-            str(config.KNIME_EXECUTABLE),
-            "-nosplash", "-reset", "-nosave", "-consoleLog",
-            "-application", "org.knime.product.KNIME_BATCH_APPLICATION",
-            f"-workflowDir={workflow_dir}",
-            # A separate workspace, so batch mode works even while the KNIME window is open.
-            f"-data={config.KNIME_IO_DIR / 'batch_workspace'}",
-        ]
-        print(f"[knime] running {name} in batch mode ...")
-        result = subprocess.run(command, capture_output=True, text=True,
-                                timeout=config.KNIME_TIMEOUT_SECONDS)
-        (config.KNIME_IO_DIR / f"{name}_batch.log").write_text(
-            (result.stdout or "") + "\n" + (result.stderr or ""), encoding="utf-8")
-        status = f"KNIME batch mode (exit code {result.returncode})"
+        if not workflow_dir.is_dir():
+            raise FileNotFoundError(f"KNIME workflow directory is missing: {workflow_dir}")
+        if shutil.which(str(config.KNIME_EXECUTABLE)) is None:
+            raise FileNotFoundError(f"KNIME executable was not found: {config.KNIME_EXECUTABLE}")
 
-    _wait_for_outputs(name, started)
+    output_names = EXPECTED_OUTPUTS[name]
+    if name == config.WORKFLOW_TRAINING:
+        if mode != "simulate":
+            for level in range(5):
+                path = io_path(f"features_level_{level}.csv")
+                if not path.is_file():
+                    raise FileNotFoundError(f"Required KNIME training input is missing: {path}")
+        model = "severity_rf_model.joblib" if mode == "simulate" else "severity_rf_model.zip"
+        output_names = [*output_names, model]
+
+    expected = [io_path(filename) for filename in output_names]
+    for path in expected:
+        path.unlink(missing_ok=True)
+
+    try:
+        if mode == "simulate":
+            from tests.simulate_knime import simulate
+
+            simulate(name)
+            status = "SIMULATED (Python stand-in, not KNIME - testing only)"
+            deadline = time.monotonic()
+        elif mode == "manual":
+            print(f"\n>>> In KNIME, open workflow '{name}', reset affected nodes, click 'Execute all', "
+                  "wait until every node is green, then press Enter here.")
+            input()
+            status = "KNIME (run manually in the KNIME window)"
+            deadline = time.monotonic()
+        else:
+            deadline = time.monotonic() + config.KNIME_TIMEOUT_SECONDS
+            status = _run_batch(name, workflow_dir, deadline)
+        _wait_for_outputs(name, expected, deadline)
+    except Exception:
+        for path in expected:
+            path.unlink(missing_ok=True)
+        raise
     return status
 
 
-def _wait_for_outputs(name, started):
-    """Check that KNIME wrote fresh output files (newer than the start of this step)."""
-    deadline = time.time() + (5 if config.KNIME_MODE != "batch" else config.KNIME_TIMEOUT_SECONDS)
-    files = [io_path(f) for f in EXPECTED_OUTPUTS[name]]
-    while time.time() < deadline:
-        if all(f.exists() and f.stat().st_mtime >= started - 1 for f in files):
+def _run_batch(name, workflow_dir, deadline):
+    command = [
+        str(config.KNIME_EXECUTABLE),
+        "-nosplash", "-reset", "-nosave", "-consoleLog",
+        "-application", "org.knime.product.KNIME_BATCH_APPLICATION",
+        f"-workflowDir={workflow_dir}",
+        f"-data={config.KNIME_IO_DIR / 'batch_workspace'}",
+    ]
+    log = io_path(f"{name}_batch.log")
+
+    def write_log(stdout, stderr):
+        parts = (text.decode(errors="replace") if isinstance(text, bytes) else text or ""
+                 for text in (stdout, stderr))
+        log.write_text("\n".join(parts), encoding="utf-8")
+
+    print(f"[knime] running {name} in batch mode ...")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True,
+                                timeout=max(0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired as error:
+        write_log(error.stdout, error.stderr)
+        raise RuntimeError(f"KNIME workflow '{name}' timed out. See {log}.") from error
+    except OSError as error:
+        write_log("", str(error))
+        raise RuntimeError(f"Could not start KNIME workflow '{name}'. See {log}.") from error
+    write_log(result.stdout, result.stderr)
+    if result.returncode != 0:
+        raise RuntimeError(f"KNIME workflow '{name}' failed with exit code {result.returncode}. See {log}.")
+    return f"KNIME batch mode (exit code {result.returncode})"
+
+
+def _wait_for_outputs(name, files, deadline):
+    while True:
+        missing = [path.name for path in files if not path.is_file() or path.stat().st_size == 0]
+        if not missing:
             return
-        time.sleep(2)
-    missing = [f.name for f in files if not (f.exists() and f.stat().st_mtime >= started - 1)]
-    raise RuntimeError(
-        f"KNIME workflow '{name}' did not produce fresh {missing} in {config.KNIME_IO_DIR}. "
-        f"Check the workflow (all nodes green?) and knime_io/{name}_batch.log. "
-        f"Tip: set KNIME_MODE=manual to run it by hand."
-    )
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError(
+                f"KNIME workflow '{name}' did not recreate nonempty {', '.join(missing)} "
+                f"in {config.KNIME_IO_DIR}."
+            )
+        time.sleep(min(0.2, remaining))
+
+
+def dataset_level(path: str | Path) -> int | None:
+    """Return the level for a bundled dataset basename."""
+    return {f"{level}E.csv": level for level in range(5)}.get(Path(path).name)
 
 
 def reuse_shared_features(input_file, baseline_file):
@@ -134,15 +232,26 @@ def reuse_shared_features(input_file, baseline_file):
     tables that were already made (by the college computer) from shared/.
     3E.csv -> shared/features_level_3.csv. Used with --reuse-features.
     """
+    # The bundled tables use the extraction recipe in docs/13_KNIME_BUILD_GUIDE.md.
+    if (config.SAMPLING_RATE_HZ, config.WINDOW_SECONDS, config.SKIP_SECONDS) != (4096, 2.0, 10.0):
+        raise ValueError(
+            "Bundled features use 4096 Hz, 2-second windows and a 10-second startup skip. "
+            "Restore those settings or extract new features from raw data."
+        )
+    copies = []
     for src, dst in ((input_file, "features_input.csv"), (baseline_file, "features_baseline.csv")):
-        level = Path(src).name[0]
-        shared = config.SHARED_DIR / f"features_level_{level}.csv"
-        if not shared.exists():
-            raise FileNotFoundError(f"{shared} not found. Pull the latest shared/ folder from GitHub.")
-        shutil.copyfile(shared, io_path(dst))
+        level = dataset_level(src)
+        if level is None:
+            raise ValueError(f"Cannot reuse features for {Path(src).name!r}. Use 0E.csv through 4E.csv.")
+        copies.append((config.SHARED_DIR / f"features_level_{level}.csv", dst))
     model = config.SHARED_DIR / "severity_rf_model.zip"
-    if model.exists():
-        shutil.copyfile(model, io_path("severity_rf_model.zip"))
+    if config.KNIME_MODE != "simulate" or model.is_file():
+        copies.append((model, model.name))
+    for source, _ in copies:
+        if not source.is_file():
+            raise FileNotFoundError(f"Required shared artifact is missing: {source}")
+    for source, destination in copies:
+        shutil.copyfile(source, io_path(destination))
     return "KNIME features reused from shared/ (made by 01_feature_engine on the college computer)"
 
 

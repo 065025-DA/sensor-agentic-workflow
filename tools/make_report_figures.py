@@ -131,8 +131,40 @@ def spectrum_figure(out, sensor="Vibration_1", state="high_speed", target_rpm=No
     return facts
 
 
+def read_accuracy(path):
+    """(accuracy, Cohen's kappa) from KNIME's Scorer table: only its last, overall row has them."""
+    overall = pd.read_csv(path).dropna(subset=["Accuracy"]).iloc[-1]
+    return float(overall["Accuracy"]), float(overall["Cohen's kappa"])
+
+
+def confusion_matrix_figure(matrix_csv, accuracy_csv, out):
+    """(c) Random Forest test confusion matrix: rows = true level, columns = predicted level."""
+    matrix = pd.read_csv(matrix_csv, index_col=0)        # KNIME Scorer: row = true, column = predicted
+    accuracy, kappa = read_accuracy(accuracy_csv)
+    fig, ax = plt.subplots(figsize=(5.5, 4.8))
+    image = ax.imshow(matrix.values, cmap="Blues")
+    for i in range(matrix.shape[0]):                     # write the count in every cell
+        for j in range(matrix.shape[1]):
+            value = matrix.iat[i, j]
+            ax.text(j, i, str(value), ha="center", va="center",
+                    color="white" if value > matrix.values.max() / 2 else "black")
+    ax.set_xticks(range(matrix.shape[1]), labels=matrix.columns)
+    ax.set_yticks(range(matrix.shape[0]), labels=matrix.index)
+    ax.set_xlabel("Predicted unbalance level")
+    ax.set_ylabel("True unbalance level")
+    ax.set_title(f"Random Forest on test windows\naccuracy {accuracy:.3f}, Cohen's kappa {kappa:.3f}")
+    fig.colorbar(image, ax=ax, label="Windows")
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return accuracy, kappa
+
+
 def main():
     FIGURES.mkdir(parents=True, exist_ok=True)
+    print("accuracy, kappa:", confusion_matrix_figure(ROOT / "shared" / "confusion_matrix.csv",
+                                                      ROOT / "shared" / "model_accuracy.csv",
+                                                      FIGURES / "confusion_matrix.png"))
     centres, counts = speed_states_figure(ROOT / "knime_io" / "states.csv", FIGURES / "speed_states.png")
     print("speed-state centres (rpm):", [round(c, 1) for c in centres])
     print(counts.astype(int).to_string())

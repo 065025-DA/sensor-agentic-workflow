@@ -259,3 +259,7 @@ a higher anomaly rate in 3E or 4E cannot come from the machine simply running at
 that KNIME uses, and the only clear peak in both is at the 1x rotation frequency. The 1x amplitude of Vibration_1 is
 0.0072 in 4E against 0.0014 in 0E (about 5 times larger), which is the unbalance signature our FFT features measure;
 these two values equal the `Vibration_1_amp_1x` values KNIME stored for the same windows.
+
+**Figure: Confusion matrix (`results/figures/confusion_matrix.png`).** On the 1,350 held-out test windows (270 per
+level) the KNIME Random Forest classified 1,318 correctly (accuracy 0.976, Cohen's kappa 0.970), and its largest
+confusion was 21 moderate (level 2) windows predicted as slight (level 1).

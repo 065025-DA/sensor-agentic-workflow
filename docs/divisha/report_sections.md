@@ -244,3 +244,18 @@ Confusion matrix (rows: true level, columns: predicted level):
     slightly optimistic.
   - The workflow guide had listed ten features without the periodicity columns. The trained model used
     all 13, and the reported results refer to this 13-feature model.
+
+
+## (d) Report figures (from the final college runs, 9 Dec 2026)
+
+**Figure: Speed states (`results/figures/speed_states.png`).** KNIME's k-Means split the healthy file 0E into three
+speed states with centres at 1189, 1473 and 1778 rpm (from `states.csv`), and the left panel shows that every
+window's mean speed falls clearly into one of them. The right panel shows that all five files have nearly the same
+number of windows in each state (about 265, 278 and 296), so the files can be compared state by state, and
+a higher anomaly rate in 3E or 4E cannot come from the machine simply running at a different speed.
+
+**Figure: Spectrum 0E vs 4E (`results/figures/spectrum_0E_vs_4E.png`).** One 2-second window from 0E and one from
+4E at the same speed (1769 rpm, so 1x = 29.5 Hz) were transformed with the same `amplitude_spectrum()` function
+that KNIME uses, and the only clear peak in both is at the 1x rotation frequency. The 1x amplitude of Vibration_1 is
+0.0072 in 4E against 0.0014 in 0E (about 5 times larger), which is the unbalance signature our FFT features measure;
+these two values equal the `Vibration_1_amp_1x` values KNIME stored for the same windows.

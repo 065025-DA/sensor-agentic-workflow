@@ -1,0 +1,279 @@
+{
+  "name": "Sensor agentic workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        0
+      ],
+      "id": "6d0b03a3-789f-4b81-92b0-6f8fff4d0808",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        128,
+        0
+      ],
+      "id": "cc4ea6c1-c09e-48cc-ad61-0ca910a1e257",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5000/run",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"input_file\": \"4E.csv\", \"reuse_features\": true, \"offline\": true}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        144
+      ],
+      "id": "05d09ee0-15e1-43a9-a11a-d7f7198ffc6f",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "de4a5de7-3183-4a46-91dc-b294abe2fa09",
+              "leftValue": "={{ $json.action.level }}",
+              "rightValue": "CRITICAL",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        144
+      ],
+      "id": "f4added4-69e5-4c47-90ee-13eae5d9367d",
+      "name": "Is it CRITICAL?"
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-gmail@example.com",
+        "toEmail": "team-alerts@example.com",
+        "subject": "URGENT: shaft unbalance",
+        "emailFormat": "text",
+        "text": "={{ $json.file }} P = {{ $json.p_unbalanced }}, severity {{ $json.severity }}, logs runs/{{ $json.run_folder }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        32
+      ],
+      "id": "638c8776-6487-4c0f-aad7-9d661a49aa02",
+      "name": "CRITICAL alert e-mail",
+      "webhookId": "26e00057-93ef-41b6-8f1e-5187f2af2c90",
+      "credentials": {
+        "smtp": {
+          "id": "ONVD3XZVsRYcRlNR",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "af65a2df-6cf3-4d16-a533-a030319d8e9d",
+              "leftValue": "={{ $json.action.level }}",
+              "rightValue": "WATCH",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        240
+      ],
+      "id": "eb93acc2-6a93-4864-80cb-78ac4dcf42a9",
+      "name": "Is it WATCH?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "60f22912-d074-44a2-82b2-73f40e70d2b9",
+              "name": "notice",
+              "value": "=WATCH: {{ $json.file }} P = {{ $json.p_unbalanced }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        832,
+        144
+      ],
+      "id": "c9e51db3-b645-4c51-ac90-844f5e4dd735",
+      "name": "WATCH notice"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c04e246-a02d-494b-93f6-e11470cd2975",
+              "name": "log",
+              "value": "=NORMAL: {{ $json.file }}, state {{ $json.operating_state }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        960,
+        352
+      ],
+      "id": "c2d5794f-6b88-4d03-af64-b50ebedf81ea",
+      "name": "NORMAL log"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Is it CRITICAL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it CRITICAL?": {
+      "main": [
+        [
+          {
+            "node": "CRITICAL alert e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is it WATCH?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it WATCH?": {
+      "main": [
+        [
+          {
+            "node": "WATCH notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NORMAL log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1e86a0b8-e08f-4b64-9e05-132e41018b09",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b536ef5b731d37f7c37daf7e4b4e5e4b6a14f01c4aeb79526283188ac7602e08"
+  },
+  "nodeGroups": [],
+  "id": "RsiRbWoSy1XJQ5zV",
+  "tags": []
+}

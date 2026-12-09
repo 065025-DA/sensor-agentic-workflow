@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1130" viewBox="0 0 1600 1130" role="img" aria-labelledby="title desc">
+<title id="title">Agentic Sensor–Data Workflow architecture</title>
+<desc id="desc">Three lanes show dataset and KNIME workflows, the five Python-orchestrated crewAI stages, and Ollama, Jev, n8n, and run artifacts. Solid blue arrows carry data, dashed teal arrows control execution, and dotted purple arrows carry decisions.</desc>
+<defs>
+<marker id="data" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4.5 L0 9 Z" fill="#1765aa"/></marker>
+<marker id="control" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4.5 L0 9 Z" fill="#087969"/></marker>
+<marker id="decision" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4.5 L0 9 Z" fill="#7643a5"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1130" rx="0" fill="#f5f8fc" stroke="none"/>
+<rect x="0" y="0" width="1600" height="139" rx="0" fill="#112740" stroke="none"/>
+<text x="48" y="57" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" fill="#ffffff">Agentic Sensor–Data Workflow</text>
+<text x="49" y="95" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="400" fill="#c7d9ec">Architecture  /  Shaft vibration analysis, health decision and maintenance routing</text>
+<rect x="1047" y="26" width="501" height="85" rx="12" fill="#ffffff" stroke="none"/>
+<path d="M1068 47 H1130" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<text x="1143" y="52" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#263954">Data flow</text>
+<path d="M1068 71 H1130" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<text x="1143" y="76" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#263954">Agent and workflow control</text>
+<path d="M1068 95 H1130" fill="none" stroke="#7643a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5" marker-end="url(#decision)"/>
+<text x="1143" y="100" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#263954">Decision flow</text>
+<rect x="42" y="158" width="481" height="869" rx="16" fill="#e9eff7" stroke="#dae4ef"/>
+<text x="62" y="195" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="700" fill="#426b96">01</text>
+<text x="97" y="195" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#213b59">DATA &amp; KNIME</text>
+<rect x="560" y="158" width="468" height="869" rx="16" fill="#e9eff7" stroke="#dae4ef"/>
+<text x="580" y="195" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="700" fill="#426b96">02</text>
+<text x="615" y="195" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#213b59">PYTHON · FIVE CREWAI STAGES</text>
+<rect x="1065" y="158" width="483" height="869" rx="16" fill="#e9eff7" stroke="#dae4ef"/>
+<text x="1085" y="195" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="700" fill="#426b96">03</text>
+<text x="1120" y="195" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#213b59">MODELS, AUTOMATION &amp; EVIDENCE</text>
+<path d="M280 290 V323" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M280 414 V449" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M498 474 H548 V351 H586" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M498 492 H586" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M281 548 V668" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M214 548 V582 H58 V946 H78" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M398 899 V818" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M498 737 H586" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M586 370 H516 V386 H498" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M586 580 H526 V679 H498" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M586 703 H551 V772 H498" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M791 285 V323" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M790 414 V449" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M790 548 V566" fill="none" stroke="#7643a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5" marker-end="url(#decision)"/>
+<path d="M892 628 V671" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M790 764 V795" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M790 884 V915" fill="none" stroke="#7643a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5" marker-end="url(#decision)"/>
+<path d="M1091 247 H1006" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M1006 350 H1044 V430 H1091" fill="none" stroke="#087969" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#control)"/>
+<path d="M1006 490 H1042 V514 H1091" fill="none" stroke="#7643a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5" marker-start="url(#decision)" marker-end="url(#decision)"/>
+<path d="M1006 839 H1045 V574 H1091" fill="none" stroke="#7643a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5" marker-start="url(#decision)" marker-end="url(#decision)"/>
+<path d="M1006 953 H1091" fill="none" stroke="#1765aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#data)"/>
+<path d="M1006 983 H1055 V1013 H1572 V248 H1523" fill="none" stroke="#7643a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5" marker-end="url(#decision)"/>
+<rect x="78" y="212" width="420" height="78" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="81" y="224" width="4" height="54" rx="2" fill="#1765aa" stroke="none"/>
+<text x="96" y="240" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Sensor dataset · 0E–4E CSVs</text>
+<text x="96" y="264" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">RPM + three vibration channels · 0E is healthy baseline</text>
+<rect x="78" y="323" width="420" height="91" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="81" y="335" width="4" height="67" rx="2" fill="#1765aa" stroke="none"/>
+<text x="96" y="351" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700" fill="#132840">01_feature_engine</text>
+<text x="96" y="375" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Skip start-up and window the signal</text>
+<text x="96" y="395" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Compute RPM, RMS, FFT amplitudes and periodicity</text>
+<rect x="78" y="449" width="420" height="99" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="81" y="461" width="4" height="75" rx="2" fill="#1765aa" stroke="none"/>
+<text x="96" y="477" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Feature tables</text>
+<text x="96" y="501" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">features_input.csv + features_baseline.csv</text>
+<text x="96" y="521" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Reuse path stages precomputed tables from shared/</text>
+<rect x="78" y="668" width="420" height="150" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="81" y="680" width="4" height="126" rx="2" fill="#1765aa" stroke="none"/>
+<text x="96" y="696" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700" fill="#132840">02_analysis_engine</text>
+<text x="96" y="720" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">RPM k-means → speed states</text>
+<text x="96" y="740" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Healthy state statistics → FFT and RMS Z-scores</text>
+<text x="96" y="760" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Rule Engines flag the method chosen for each sensor</text>
+<text x="96" y="780" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Random Forest Predictor → severity level 0–4</text>
+<rect x="78" y="899" width="420" height="101" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="81" y="911" width="4" height="77" rx="2" fill="#1765aa" stroke="none"/>
+<text x="96" y="927" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700" fill="#132840">03_model_training</text>
+<text x="96" y="951" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Train and evaluate Random Forest on levels 0–4</text>
+<text x="96" y="971" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Write severity_rf_model.zip + evaluation metrics</text>
+<text x="294" y="312" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#1765aa">Staged raw input + baseline</text>
+<text x="294" y="438" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#1765aa">Extracted features</text>
+<text x="87" y="604" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#1765aa">Training path</text>
+<text x="87" y="624" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#263954">features_level_0…4.csv</text>
+<text x="413" y="852" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#1765aa">RF model</text>
+<text x="413" y="872" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#263954">or shared ZIP</text>
+<rect x="586" y="212" width="420" height="73" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="589" y="224" width="4" height="49" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="240" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Run entry points</text>
+<text x="604" y="264" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">CLI or Flask POST /run → src/pipeline.py</text>
+<rect x="586" y="323" width="420" height="91" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="589" y="335" width="4" height="67" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="351" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Data Inspector</text>
+<text x="604" y="375" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Stage raw files or reuse features, then profile the data</text>
+<text x="604" y="395" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Check baseline and input features before strategy</text>
+<rect x="586" y="449" width="420" height="99" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="589" y="461" width="4" height="75" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="477" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Strategy Advisor</text>
+<text x="604" y="501" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Periodicity + RPM–RMS correlation on healthy data</text>
+<text x="604" y="521" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Jev selects FFT or Z-score per sensor · rule fallback</text>
+<rect x="586" y="566" width="420" height="62" rx="12" fill="#effcf8" stroke="#ccd9e6"/>
+<rect x="589" y="578" width="4" height="38" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="594" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="18" font-weight="700" fill="#132840">control.csv</text>
+<text x="604" y="618" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Per-sensor method + Z threshold and window settings</text>
+<rect x="586" y="671" width="420" height="93" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="589" y="683" width="4" height="69" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="699" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Signal Analyst</text>
+<text x="604" y="723" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Run KNIME 02 and validate windows and speed states</text>
+<text x="604" y="743" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Summarize anomaly rates and RF severity prediction</text>
+<rect x="586" y="795" width="420" height="89" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="589" y="807" width="4" height="65" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="823" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Decision Maker</text>
+<text x="604" y="847" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Jev returns speed state, P(unbalance) and severity</text>
+<text x="604" y="867" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Rule fallback uses anomaly rate and RF when present</text>
+<rect x="586" y="915" width="420" height="85" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="589" y="927" width="4" height="61" rx="2" fill="#087969" stroke="none"/>
+<text x="604" y="943" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Action Officer</text>
+<text x="604" y="967" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Thresholds → NORMAL, WATCH or CRITICAL</text>
+<text x="604" y="987" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Publish decision.json and write action history / tickets</text>
+<text x="523" y="728" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" fill="#1765aa">Results</text>
+<rect x="1091" y="212" width="432" height="111" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="1094" y="224" width="4" height="87" rx="2" fill="#087969" stroke="none"/>
+<text x="1109" y="240" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">n8n automation</text>
+<text x="1109" y="264" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Manual or scheduled trigger → Flask POST /run</text>
+<text x="1109" y="284" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Route returned action to log, notice or alert</text>
+<text x="1109" y="304" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Setup documented; workflow export pending</text>
+<rect x="1080" y="350" width="455" height="283" rx="15" fill="#f2ecfa" stroke="#d9c8ea"/>
+<text x="1097" y="378" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#512e77">OLLAMA  /  DEFAULT LOCAL HOST</text>
+<rect x="1091" y="391" width="432" height="77" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="1094" y="403" width="4" height="53" rx="2" fill="#7643a5" stroke="none"/>
+<text x="1109" y="419" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Text LLM · crewAI explanations</text>
+<text x="1109" y="443" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">All five stages write narratives · template fallback</text>
+<rect x="1091" y="484" width="432" height="126" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="1094" y="496" width="4" height="102" rx="2" fill="#7643a5" stroke="none"/>
+<text x="1109" y="512" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Jev decision model</text>
+<text x="1109" y="536" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Typed questions via POST /v1/systemone</text>
+<text x="1109" y="556" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Method choice, speed state, unbalance and severity</text>
+<text x="1109" y="576" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Hosted Jev endpoint is configurable</text>
+<rect x="1091" y="704" width="432" height="296" rx="12" fill="#ffffff" stroke="#ccd9e6"/>
+<rect x="1094" y="716" width="4" height="272" rx="2" fill="#1765aa" stroke="none"/>
+<text x="1109" y="732" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" fill="#132840">Markdown agent logs &amp; run artifacts</text>
+<text x="1109" y="756" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" fill="#263954">Each stage logs facts, decision and narrative in runs/</text>
+<text x="1110" y="791" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="400" fill="#263954">01_data_inspector.md</text>
+<text x="1110" y="815" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="400" fill="#263954">02_strategy_advisor.md</text>
+<text x="1110" y="839" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="400" fill="#263954">03_signal_analyst.md</text>
+<text x="1110" y="863" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="400" fill="#263954">04_decision_maker.md</text>
+<text x="1110" y="887" text-anchor="start" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="400" fill="#263954">05_action_officer.md</text>
+<text x="1110" y="933" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" fill="#263954">Also saved: control snapshot, results, plots and summary</text>
+<text x="1110" y="961" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" fill="#263954">decision.json records per-stage Jev / rule provenance</text>
+<path d="M43 1053 H1556" stroke="#c3d0df"/>
+<text x="49" y="1081" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#426b96">REPOSITORY STATUS</text>
+<text x="220" y="1081" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" fill="#263954">Workflow 02 is shipped as a KNIME archive. Workflows 01 and 03 are documented setup prerequisites for raw input and training.</text>
+<text x="220" y="1104" text-anchor="start" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" fill="#263954">Blue results include window_results.csv and states.csv. Purple arrows show typed model exchanges and the action returned to n8n.</text>
+</svg>

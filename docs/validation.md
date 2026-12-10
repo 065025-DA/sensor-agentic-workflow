@@ -1,0 +1,42 @@
+# Validation — Archit
+
+## Executed KNIME 02 and control-switch experiment (7 Dec 2026)
+
+Archit exported the locally executed 24-node workflow (26 connections), using KNIME 5.12.1. Archive SHA-256: 0c4b7753107ef982122829945d8cbc84a7cac2e1d2084093d39ef55d803c952a. Its original control.csv path has been restored. The archive records EXECUTED; this check does not constitute a new run.
+
+Corrected k-means uses rpm_mean only, three clusters and a static seed. Healthy centres: cluster_0 = 1188.581539, cluster_1 = 1473.100155, cluster_2 = 1777.670235 RPM. All 837 input windows matched their nearest centre. The 19-column output has no missing values or duplicate window IDs.
+
+| Sensor | All FFT flags | Sensor 1 RMS, others FFT flags |
+|---|---:|---:|
+| 1 | 607 | 184 |
+| 2 | 408 | 408 |
+| 3 | 598 | 598 |
+| Any sensor | 672 | 696 |
+
+529 Sensor 1 flags changed; all other columns were identical. Both outputs have zero mismatches against their respective z > 3 control rules. Both predict high severity (level 3) for 831 windows, moderate for 5 and severe for 1. This is agreement on 3E, not independent model accuracy. Switching the CSV demonstrates the control mechanism, not a live Jev decision.
+
+## Final runs on the college PC — Divisha (9 Dec 2026)
+
+Workflow 02 was imported on the college PC and all reader/writer paths were re-pointed to the repository's `knime_io` folder. The five levels were then run with real KNIME (manual mode, workflow 02 executed in the KNIME window), the real Random Forest from `shared/severity_rf_model.zip` and real crewAI agents on `ollama/llama3.2`: `python main.py batch --reuse-features --knime-mode manual`. The batch stopped after 2E, so 3E and 4E were run individually with the same settings. The five run folders are preserved in `results/final_runs/`, and the combined table is in `results/final_runs/final_results.md`.
+
+Labels for all five runs: **crewAI: llama3.2 ON, Jev: rule fallback, KNIME: manual.**
+
+| File | True level | Run folder | Unbalance score* | Severity (RF median) | Action | Decision source |
+|---|---|---|---:|---|---|---|
+| 0E.csv | 0 (none) | 2026-12-09_09-35-46 | 0.000 | none (0) | NORMAL | rule fallback (anomaly rate + KNIME Random Forest severity) |
+| 1E.csv | 1 (slight) | 2026-12-09_09-41-57 | 0.021 | slight (1) | NORMAL | rule fallback (anomaly rate + KNIME Random Forest severity) |
+| 2E.csv | 2 (moderate) | 2026-12-09_22-15-12 | 0.927 | moderate (2) | WATCH | rule fallback (anomaly rate + KNIME Random Forest severity) |
+| 3E.csv | 3 (high) | 2026-12-09_22-23-11 | 1.000 | high (3) | CRITICAL | rule fallback (anomaly rate + KNIME Random Forest severity) |
+| 4E.csv | 4 (severe) | 2026-12-09_22-27-37 | 1.000 | severe (4) | CRITICAL | rule fallback (anomaly rate + KNIME Random Forest severity) |
+
+\* Stored as `p_unbalanced`; without Jev it is the documented heuristic `min(1, flagged share / 0.5)`, not a model probability.
+
+The actions follow the expected pattern (0E and 1E NORMAL, 2E WATCH, 3E and 4E CRITICAL), and the Random Forest median level equals the true level for all five files. Every run records SHA-256 values that match `shared/features_level_0..4.csv` (baseline: level 0) and `shared/severity_rf_model.zip`.
+
+**Why Jev used the rule fallback.** The college firewall blocks all outbound TCP connections from WSL (also tested with WSL's mirrored networking), so no Jev model could be downloaded into Ollama. The C: drive, which holds the WSL disk, also has only about 10 GB free, too little for an Ollama update plus `nimble` (8.87 GB). Jev decisions therefore used the documented, labelled rule fallback (`jev_enabled: false`, `jev_used: false`, `fallback_reason: probe_http_error` in every `decision.json`). Archit provides the live Jev run with `tev1:0.8b` on his laptop separately.
+
+**Failed attempts, not used as results.** Run folders `2026-12-09_09-14-48`, `2026-12-09_09-24-57`, `2026-12-09_22-18-44` and `2026-12-09_22-21-35` stopped after agent 1 or 2 with no decision. In each case Enter was pressed before KNIME had finished writing `window_results.csv` and `states.csv`, so the pipeline correctly refused to continue.
+
+## Remaining
+- Archit's live Jev (`tev1:0.8b`) run, to be added here by Archit.
+- Save screenshots and real Superpowers execution/review evidence. Do not substitute simulated outputs.

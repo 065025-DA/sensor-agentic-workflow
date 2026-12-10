@@ -1,0 +1,56 @@
+{
+  "run_folder": "2026-12-09_22-15-12",
+  "file": "2E.csv",
+  "true_unbalance_level": 2,
+  "methods": {
+    "Vibration_1": "fft",
+    "Vibration_2": "fft",
+    "Vibration_3": "fft"
+  },
+  "operating_state": "high_speed",
+  "p_unbalanced": 0.9269461077844311,
+  "severity": "moderate",
+  "decision_source": "rule fallback (anomaly rate + KNIME Random Forest severity)",
+  "action": {
+    "level": "WATCH",
+    "steps": [
+      "Keep the machine running but increase monitoring frequency.",
+      "Schedule a balancing check in the next planned maintenance window.",
+      "Re-run this workflow within 24 hours to see whether vibration is rising."
+    ],
+    "ticket_file": "MAINTENANCE_TICKET_WATCH.md"
+  },
+  "engine": "KNIME (run manually in the KNIME window)",
+  "llm_used": true,
+  "jev_enabled": false,
+  "jev_used": false,
+  "strategy_sources": {
+    "Vibration_1": {
+      "source": "rule",
+      "model": null,
+      "fallback_reason": "probe_http_error"
+    },
+    "Vibration_2": {
+      "source": "rule",
+      "model": null,
+      "fallback_reason": "probe_http_error"
+    },
+    "Vibration_3": {
+      "source": "rule",
+      "model": null,
+      "fallback_reason": "probe_http_error"
+    }
+  },
+  "health_source": {
+    "source": "rule",
+    "model": null,
+    "fallback_reason": "probe_http_error"
+  },
+  "explanation_sources": {
+    "inspector": "crewai",
+    "strategist": "crewai",
+    "analyst": "crewai",
+    "decider": "crewai",
+    "actor": "crewai"
+  }
+}

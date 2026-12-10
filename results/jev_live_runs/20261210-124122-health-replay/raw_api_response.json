@@ -1,0 +1,82 @@
+[
+  {
+    "request": {
+      "model": "tev1:0.8b",
+      "state": "Rotating shaft vibration analysis over 837 windows. Windows per speed state: {'high_speed': 296, 'medium_speed': 278, 'low_speed': 263}. Methods per sensor thread: {'Vibration_1': 'fft', 'Vibration_2': 'fft', 'Vibration_3': 'fft'}. Share of windows flagged as unusual compared with HEALTHY windows of the SAME speed state: 80.286738351254% (healthy machines show about 0-5%). Per thread: Vibration_1: 73% (median z 6.63); Vibration_2: 49% (median z 2.95); Vibration_3: 71% (median z 6.19). A Random Forest trained in KNIME predicts unbalance level 3 on a 0-4 scale.",
+      "questions": {
+        "operating_state": {
+          "type": "choice",
+          "instructions": "Which operating state is the machine mostly in?",
+          "criteria": {
+            "high_speed": "Most windows are in the high speed state.",
+            "low_speed": "Most windows are in the low speed state.",
+            "medium_speed": "Most windows are in the medium speed state."
+          }
+        },
+        "unbalanced": {
+          "type": "noul",
+          "instructions": "Is the rotating shaft unbalanced (a real fault, not just a different speed)?",
+          "criteria": {
+            "true": "Vibration at the rotation frequency is clearly above the healthy level for the same speed state.",
+            "false": "Vibration is within the healthy range for its speed state; differences are explained by speed."
+          }
+        },
+        "severity": {
+          "type": "score",
+          "instructions": "How severe is the unbalance?",
+          "criteria": [
+            "none: matches the healthy baseline",
+            "slight: small rise at the rotation frequency",
+            "moderate: clear rise in many windows",
+            "high: large rise in most windows",
+            "severe: very large rise in almost all windows"
+          ]
+        }
+      }
+    },
+    "http_status": 200,
+    "response": {
+      "model": "tev1:0.8b",
+      "answers": {
+        "operating_state": {
+          "type": "choice",
+          "choice": "medium_speed",
+          "probabilities": {
+            "high_speed": 0.44063759577052014,
+            "low_speed": 0.11218938676597259,
+            "medium_speed": 0.4471730174635073
+          },
+          "confidence": 0.12031950105930345
+        },
+        "unbalanced": {
+          "type": "noul",
+          "noul": 0.8365642080307621
+        },
+        "severity": {
+          "type": "score",
+          "score": 2.856871390399549,
+          "legend": {
+            "0": "none: matches the healthy baseline",
+            "1": "slight: small rise at the rotation frequency",
+            "2": "moderate: clear rise in many windows",
+            "3": "high: large rise in most windows",
+            "4": "severe: very large rise in almost all windows"
+          },
+          "probabilities": {
+            "0": 0.01081597162118944,
+            "1": 0.06100144501987635,
+            "2": 0.15627915451644492,
+            "3": 0.6043020790231741,
+            "4": 0.1676013498193152
+          },
+          "confidence": 0.30821536948815575
+        }
+      },
+      "usage": {
+        "input_tokens": 1090,
+        "output_tokens": 0
+      },
+      "prompt_eval_cached_count": 494
+    }
+  }
+]

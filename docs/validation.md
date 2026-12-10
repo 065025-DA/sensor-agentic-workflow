@@ -40,3 +40,17 @@ The actions follow the expected pattern (0E and 1E NORMAL, 2E WATCH, 3E and 4E C
 ## Remaining
 - Archit's live Jev (`tev1:0.8b`) run, to be added here by Archit.
 - Save screenshots and real Superpowers execution/review evidence. Do not substitute simulated outputs.
+
+## Live Jev comparison — prepared, execution pending
+
+Comparison reference: the five actual college PC runs above. The following baseline values are copied from the committed final results. Live columns are intentionally unfilled until a real decision model run produces validated provenance.
+
+| Dataset | Rule heuristic score | Rule severity | Rule action | Live Jev probability | Live Jev severity | Live Jev action |
+|---|---:|---|---|---|---|---|
+| 0E | 0.000 | none | NORMAL | Not run | Not run | Not run |
+| 1E | 0.021 | slight | NORMAL | Not run | Not run | Not run |
+| 2E | 0.927 | moderate | WATCH | Not run | Not run | Not run |
+| 3E | 1.000 | high | CRITICAL | Not run | Not run | Not run |
+| 4E | 1.000 | severe | CRITICAL | Not run | Not run | Not run |
+
+The fallback score is a heuristic, not a calibrated probability, so numerical differences are descriptive rather than probability calibration measurements. The baseline chose FFT for all three threads and its RF median severity matched each true level. For a live run, inspect all three `strategy_sources` entries and `health_source` in `decision.json`; a successful availability probe or `jev_enabled: true` alone is insufficient. Compare the actual selected methods, severity and action; document any differences or labelled fallback. No live Jev outcome is asserted here.

@@ -115,7 +115,7 @@ Add a **Line Plot** after the input component: x = `window_id`, y = `Vibration_1
 
 ## 13.2 Workflow `03_model_training` (build this second, it creates the model that 02 uses)
 
-First create its inputs: in a terminal run `python main.py train-model --folder data/sample --knime-mode manual`. It copies each sample file in turn and asks you to execute `01_feature_engine` five times (press Enter after each), producing `features_level_0.csv` ... `features_level_4.csv`. It then asks you to run `03_model_training`: build it now, before pressing Enter the last time.
+First create its inputs: in a terminal run `python main.py train-model --folder data/sample --knime-mode manual`. It copies each sample file in turn and asks you to execute `01_feature_engine` five times (Python continues by itself each time the feature files appear), producing `features_level_0.csv` ... `features_level_4.csv`. It then asks you to run `03_model_training`: build it now and execute it; Python waits up to 30 minutes (`KNIME_TIMEOUT_SECONDS`) for its output files.
 
 ```
 5 x CSV Reader -> 5 x Constant Value Column -> Concatenate -> Math Formula (block) -> Row Splitter
@@ -139,7 +139,7 @@ First create its inputs: in a terminal run `python main.py train-model --folder 
 
 Why a block split: neighbouring 2-second windows are near-copies, so a random split would overstate accuracy. Every third 30-second block is held out for testing, covering all speeds.
 
-**Check:** Execute all. Open the Scorer view (right-click → view) and note the accuracy for the report. Save, then press Enter in the terminal. Python writes `knime_io/severity_model_report.md`.
+**Check:** Execute all. Open the Scorer view (right-click → view) and note the accuracy for the report. Save. As soon as the model and the two CSVs are written, Python writes `knime_io/severity_model_report.md`.
 
 ---
 
@@ -158,7 +158,7 @@ Cluster Assigner -> Joiner (with stats) -> 6 x Math Formula (z) -> 3 x Rule Engi
 - **CSV Reader** `...\knime_io\control.csv`. It holds one row: `method_1, method_2, method_3, z_threshold, window_samples, skip_samples, sampling_rate`. Python writes it: **this is how the Strategy Advisor agent steers KNIME.**
 - **Table Row to Variable**: include all columns. Its red variable port output carries `method_1` ... and `z_threshold` as flow variables.
 
-For building, create a test control file: run `python main.py run --input data/sample/3E.csv --knime-mode manual --offline` and, when it asks for `02_analysis_engine`, build this workflow (control.csv is already written at that point), execute it, then press Enter.
+For building, create a test control file: run `python main.py run --input data/sample/3E.csv --knime-mode manual --offline` and, when it asks for `02_analysis_engine`, build this workflow (control.csv is already written at that point), execute it; Python continues when `window_results.csv` and `states.csv` appear.
 
 ### Node 3. CSV Reader: `...\knime_io\features_baseline.csv`
 
@@ -245,7 +245,7 @@ After the three workflows exist and are saved:
    (Find the workspace path: in KNIME, the LOCAL space; default is `knime-workspace` in your user folder.)
 2. `python main.py check`: the program and all three workflows show **found**.
 3. Batch mode test: `python main.py run --input data/sample/3E.csv --offline`. KNIME runs in the background, with no window.
-4. If batch mode gives trouble, use `--knime-mode manual`: Python tells you which workflow to execute and waits for Enter. Same results, one click per step.
+4. If batch mode gives trouble, use `--knime-mode manual`: Python tells you which workflow to execute and waits for its output files. Same results, one click per step.
 
 Batch logs are saved as `knime_io/<workflow>_batch.log`.
 

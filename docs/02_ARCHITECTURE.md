@@ -51,7 +51,7 @@ knime.exe -nosplash -reset -nosave -consoleLog
           -data=<project>\knime_io\batch_workspace
 ```
 
-and waits until the expected output files are fresh. `-data` points at a separate workspace so the batch run works even while the KNIME window is open. A manual mode (Python asks you to press "Execute all", then Enter) is the fallback.
+and waits until the expected output files are fresh. `-data` points at a separate workspace so the batch run works even while the KNIME window is open. A manual mode (Python asks you to press "Execute all" and waits for the fresh output files) is the fallback.
 
 Using a control file instead of command-line workflow variables keeps the KNIME side simple: workflow variables need KNIME's classic interface in version 5, whereas a CSV Reader plus Table Row to Variable works in the standard interface.
 

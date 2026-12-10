@@ -99,3 +99,24 @@ def test_one_inch_margins_and_page_number_footer(reference):
     assert re.search(r'<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"', document)
     assert "<w:footerReference" in document
     assert "PAGE" in reference["word/footer1.xml"]
+
+
+# ---- prepare: the build step that combines the checks ----------------------
+
+def test_prepare_numbers_figures_and_writes_the_file(tmp_path):
+    (tmp_path / "a.png").write_bytes(b"x")
+    (tmp_path / "report.md").write_text("# 1. Intro\n![Chart](a.png)\n")
+    rt.prepare(tmp_path / "report.md", tmp_path / "out.md", tmp_path)
+    assert "![Figure 1: Chart](a.png)" in (tmp_path / "out.md").read_text()
+
+
+def test_prepare_refuses_a_report_with_gaps_or_missing_images(tmp_path):
+    (tmp_path / "report.md").write_text("Accuracy [PENDING]\n![Chart](gone.png)\n")
+    with pytest.raises(SystemExit, match="(?s)PENDING.*gone.png"):
+        rt.prepare(tmp_path / "report.md", tmp_path / "out.md", tmp_path)
+    assert not (tmp_path / "out.md").exists()
+
+
+def test_table_text_is_smaller_than_body_text(reference):
+    # 12 pt in narrow table columns broke words ("NORM-AL"); tables use 10 pt.
+    assert '<w:sz w:val="20"/>' in style(reference["word/styles.xml"], "Table")

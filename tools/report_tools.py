@@ -14,7 +14,10 @@ Small helpers used by report/build_report.sh to build the group report.
 Only the Python standard library is used: a .docx file is a ZIP of XML files, so the template
 is made by taking pandoc's default template and replacing a few XML pieces.
 
+    prepare(src, out, root)  checks for gaps and missing images, then writes the numbered copy
+
 Run:  python -m tools.report_tools reference report/reference.docx
+      python -m tools.report_tools prepare report/report.md report/.report_numbered.md
 """
 
 import re
@@ -50,6 +53,16 @@ def find_pending(text):
 def missing_images(md, root):
     """Image paths in the Markdown that do not exist (pandoc would silently drop them)."""
     return [path for _, path in IMAGE.findall(md) if not (Path(root) / path).is_file()]
+
+
+def prepare(source, out, root):
+    """Build step: refuse a report with PENDING gaps or missing images, else write it with numbered figures."""
+    md = Path(source).read_text(encoding="utf-8")
+    problems = [f"PENDING: {line.strip()}" for line in find_pending(md)]
+    problems += [f"missing image: {path}" for path in missing_images(md, root)]
+    if problems:
+        raise SystemExit("Report not built:\n" + "\n".join(problems))
+    Path(out).write_text(number_figures(md), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +106,9 @@ NEW_STYLES = {
         f'<w:rPr>{_fonts(CODE_FONT)}<w:sz w:val="20"/></w:rPr></w:style>'),
     "Table": (
         '<w:style w:type="table" w:default="1" w:styleId="Table"><w:name w:val="Table"/>'
-        '<w:basedOn w:val="TableNormal"/><w:qFormat/><w:tblPr><w:tblBorders>'
+        '<w:basedOn w:val="TableNormal"/><w:qFormat/>'
+        '<w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'
+        '<w:tblPr><w:tblBorders>'
         + "".join(f'<w:{side} w:val="single" w:sz="4" w:space="0" w:color="999999"/>'
                   for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
         + '</w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="100" w:type="dxa"/>'
@@ -163,6 +178,8 @@ def make_reference_docx(path):
     source.unlink()
 
 
-if __name__ == "__main__" and sys.argv[1:2] == ["reference"]:
-    make_reference_docx(Path(sys.argv[2]))
-    print(f"written {sys.argv[2]}")
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["reference"]:          # python -m tools.report_tools reference OUT.docx
+        make_reference_docx(Path(sys.argv[2]))
+    elif sys.argv[1:2] == ["prepare"]:          # python -m tools.report_tools prepare IN.md OUT.md
+        prepare(Path(sys.argv[2]), Path(sys.argv[3]), Path("."))

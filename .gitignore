@@ -20,3 +20,5 @@ venv/
 # Files exchanged with KNIME (regenerated on every run)
 knime_io/
 report/.report_full.md
+report/.report_numbered.md
+report/reference.docx

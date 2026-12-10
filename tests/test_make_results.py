@@ -3,6 +3,7 @@
 import pandas as pd
 
 from tools.make_results import PENDING, anomaly_rates, build_table, parse_batch_results
+from tools import make_results as mr
 
 BATCH_MD = """# Batch results: decision vs truth
 
@@ -102,3 +103,8 @@ def test_row_without_its_run_folder_stays_pending(tmp_path):
     _final_runs_with_4E(tmp_path, "- Engine: KNIME batch")
     row = build_table(tmp_path).set_index("file").loc["0E.csv"]       # 0E's folder was never copied
     assert row["action"] == PENDING and row["p_unbalanced"] == PENDING
+
+
+def test_decision_chart_labels_the_heuristic_score_not_a_probability():
+    # With Jev unavailable the value is a heuristic score, so the chart must not call it "P".
+    assert mr.score_label(0.9269) == "score 0.93"

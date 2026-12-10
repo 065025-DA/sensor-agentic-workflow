@@ -128,11 +128,23 @@ def _validate_answer(answer, question):
     elif kind == "score":
         explicit = answer.get("score")
         indices = [int(key) for key in probabilities]
-        if explicit is not None:
-            indices.append(_number(explicit))
         limit = len(criteria) if criteria is not None else len(SEVERITY_LEVELS)
-        if not indices or any(not 0 <= index < limit or index != int(index) for index in indices):
-            raise ValueError("Expected an allowed integer score")
+        if any(not 0 <= index < limit for index in indices):
+            raise ValueError("Expected an allowed score level")
+        if explicit is not None:
+            score = _number(explicit)
+            if not 0 <= score <= limit - 1:
+                raise ValueError("Expected a score within the rubric")
+            if score != int(score):
+                # System One returns the probability-weighted level, not an integer.
+                # Require a supporting distribution for fractional scores.
+                weights = {int(k): _probability(v) for k, v in probabilities.items()}
+                if (not weights or len(weights) != len(probabilities)
+                        or not math.isclose(sum(weights.values()), 1.0, abs_tol=1e-5)
+                        or not math.isclose(score, sum(k * v for k, v in weights.items()), abs_tol=1e-5)):
+                    raise ValueError("Fractional score requires a consistent probability distribution")
+        elif not indices:
+            raise ValueError("Missing score or probability distribution")
     else:
         raise ValueError("Unknown answer type")
 

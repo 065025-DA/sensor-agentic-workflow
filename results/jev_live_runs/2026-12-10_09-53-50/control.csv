@@ -1,0 +1,2 @@
+method_1,method_2,method_3,z_threshold,window_samples,skip_samples,sampling_rate
+fft,fft,fft,3.0,8192,40960,4096

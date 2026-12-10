@@ -38,19 +38,25 @@ The actions follow the expected pattern (0E and 1E NORMAL, 2E WATCH, 3E and 4E C
 **Failed attempts, not used as results.** Run folders `2026-12-09_09-14-48`, `2026-12-09_09-24-57`, `2026-12-09_22-18-44` and `2026-12-09_22-21-35` stopped after agent 1 or 2 with no decision. In each case Enter was pressed before KNIME had finished writing `window_results.csv` and `states.csv`, so the pipeline correctly refused to continue.
 
 ## Remaining
-- Archit's live Jev (`tev1:0.8b`) run, to be added here by Archit.
-- Save screenshots and real Superpowers execution/review evidence. Do not substitute simulated outputs.
+- Live 3E strategy run completed; final health response rejected, follow-up required.
+- Archit's five Superpowers screenshots and review records are committed. Do not substitute simulated outputs.
 
-## Live Jev comparison — prepared, execution pending
+## Live Jev comparison — 10 December 2026
 
-Comparison reference: the five actual college PC runs above. The following baseline values are copied from the committed final results. Live columns are intentionally unfilled until a real decision model run produces validated provenance.
+Comparison reference: the five actual college PC runs above. The five baseline rows are from the college results. Archit's live 3E run on 10 December used Tev1:0.8b for all three method choices; the final health call used the labelled rule fallback. Other live datasets were not run.
 
 | Dataset | Rule heuristic score | Rule severity | Rule action | Live Jev probability | Live Jev severity | Live Jev action |
 |---|---:|---|---|---|---|---|
 | 0E | 0.000 | none | NORMAL | Not run | Not run | Not run |
 | 1E | 0.021 | slight | NORMAL | Not run | Not run | Not run |
 | 2E | 0.927 | moderate | WATCH | Not run | Not run | Not run |
-| 3E | 1.000 | high | CRITICAL | Not run | Not run | Not run |
+| 3E | 1.000 | high | CRITICAL | Not available (fallback 1.000) | high (fallback) | CRITICAL (fallback) |
 | 4E | 1.000 | severe | CRITICAL | Not run | Not run | Not run |
 
-The fallback score is a heuristic, not a calibrated probability, so numerical differences are descriptive rather than probability calibration measurements. The baseline chose FFT for all three threads and its RF median severity matched each true level. For a live run, inspect all three `strategy_sources` entries and `health_source` in `decision.json`; a successful availability probe or `jev_enabled: true` alone is insufficient. Compare the actual selected methods, severity and action; document any differences or labelled fallback. No live Jev outcome is asserted here.
+The fallback score is a heuristic, not a calibrated probability, so numerical differences are descriptive rather than probability calibration measurements. The baseline chose FFT for all three threads and its RF median severity matched each true level. For a live run, inspect all three `strategy_sources` entries and `health_source` in `decision.json`; a successful availability probe or `jev_enabled: true` alone is insufficient. Compare the actual selected methods, severity and action; document any differences or labelled fallback. The actual 3E strategy probabilities and final decision provenance are documented below.
+
+### Actual 3E Mac run (2026-12-10_09-53-50)
+
+Tev1:0.8b made all three strategy choices (FFT; probabilities 0.989451452107372, 0.9903751877124966, 0.9895990700721315). The control file contained fft,fft,fft at threshold 3. The uploaded run CSV independently verifies 837 windows, flags 607/408/598, 672 windows flagged on any sensor (80.2867%), zero mismatches across 2511 FFT flags, RF prediction counts 5 moderate, 831 high, 1 severe. All five explanation sources were crewAI. Final health source was rule (invalid_response), so the 1.000 score is a heuristic and not a Tev1 probability. Both runs produced high severity and CRITICAL. The model hash matched the college run; feature file hashes differed (possible platform line endings, not established), so byte identity is not claimed.
+
+Limitations: the raw rejected health response was not retained. Ollama documents score as a probability-weighted, potentially fractional rubric level (https://ollama.com/library/tev1). The original client rejected fractional scores; a narrow compatibility fix and regression tests address that hypothesis, pending real replay. Some 1B crewAI explanations contradict structured facts (strategy prose says z-score although selected FFT; health prose interprets 1.00 as no unbalance). Use structured facts and decision records as authority; preserve raw logs rather than silently rewriting them. See results/jev_live_runs/2026-12-10_09-53-50/verification.md.

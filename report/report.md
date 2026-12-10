@@ -22,10 +22,6 @@ Group 6: Sana Anand (065046), Divisha Agarwal (065025), Archit Mathur (065012)
 GitHub: https://github.com/065025-DA/sensor-agentic-workflow
 :::
 
-::: {custom-style="Title Line"}
-FORE School of Management, New Delhi · December 2026
-:::
-
 ```{=openxml}
 <w:p><w:r><w:br w:type="page"/></w:r></w:p>
 ```
@@ -141,7 +137,7 @@ rules decided instead. A small Flask web service, `api.py`, exposed the whole ru
 it, read the decision and route the action. Every run wrote its five agent logs, the decision and the plots into a
 folder named after the date and time of the run.
 
-![Architecture of the agentic workflow: KNIME as the engine, five crewAI agents steering it through control.csv, Jev decision models for the typed decisions, and n8n for the automation.](docs/architecture/agentic-sensor-data-workflow.png){width=100%}
+![Architecture of the agentic workflow: KNIME as the engine, five crewAI agents steering it through control.csv, Jev decision models for the typed decisions, and n8n for the automation.](report/figures/architecture.png){width=100%}
 
 # 5. Feature Engineering in KNIME (Workflow 01)
 
@@ -263,7 +259,7 @@ same 837 windows of 3E, once with the FFT for all sensors and once with only sen
 `control.csv` (Archit's validation run). Only sensor 1's flags changed (607 to 184 windows); sensors 2 and 3 gave
 identical flags, which proved that the control file was the only thing that changed KNIME's result.
 
-![Archit's validation run on 3E: windows flagged with the FFT for all sensors, and with sensor 1 switched to the z-score through control.csv. Only sensor 1 changed.](results/charts/validation_3E_fft_vs_zscore.png){width=85%}
+![Archit's validation run on 3E: windows flagged with the FFT for all sensors, and with sensor 1 switched to the z-score through control.csv. Only sensor 1's flags changed; the "any sensor" share therefore moved from 80.3 % to 83.2 %.](results/charts/validation_3E_fft_vs_zscore.png){width=85%}
 
 ## 6.3 Speed states and z-scores in KNIME (Workflow 02)
 
@@ -278,7 +274,7 @@ for the RMS and for the 1x amplitude of each sensor. Three Rule Engine nodes fla
 method chosen by the agent exceeded 3. A Model Reader loaded the trained Random Forest, a Random Forest Predictor added
 the predicted level, and CSV Writers saved `window_results.csv` and `states.csv`.
 
-![Workflow 02_analysis_engine in KNIME (laptop run, 10 December 2026): control.csv and Table Row to Variable at the top left, k-Means speed states, state-wise z-scores (Math Formula), the three Rule Engines steered by the agent, and the Random Forest Predictor fed by the Model Reader with the trained model.](results/screenshots/n8n_laptop_real/04_knime_02_analysis_engine.png){width=100%}
+![Workflow 02_analysis_engine in KNIME, whole canvas (laptop run, 10 December 2026). From left to right: the control.csv reader and Table Row to Variable (top), k-Means and the state statistics, the Math Formula z-scores, the three Rule Engines steered by the agent, the Random Forest Predictor with the Model Reader below it, and the window_results.csv writer.](results/screenshots/n8n_laptop_real/04_knime_02_analysis_engine.png){width=100%}
 
 ## 6.4 The Jev decision model
 
@@ -300,11 +296,11 @@ for the strategy, and for the health decision the heuristic unbalance score min(
 the severity taken from the median Random Forest prediction. To check whether Jev would have decided differently, a
 live run on 3E was made separately with `tev1:0.8b` (Archit, 10 December 2026). Jev chose the FFT for all three sensors
 with probabilities of 0.989, 0.990 and 0.990, the same as the rules. Its first health answer was rejected by the
-validator (`invalid_response`), because the model returned fractional severity scores that the validator did not
-accept, so the rule decided (heuristic score 1.0, high, CRITICAL). After the validator was changed to accept consistent
-fractional scores, covered by 30 passing Jev tests, a health-only replay on the preserved 3E results returned
+validator (`invalid_response`), so the rule decided (heuristic score 1.0, high, CRITICAL). The raw rejected answer was not saved; the most likely cause
+was that the model returned a fractional severity score, which the validator did not accept. After the validator was
+changed to accept consistent fractional scores, covered by 30 passing Jev tests, a health-only replay on the preserved 3E results returned
 P(unbalanced) = 0.837 and a severity score of 2.857 (level 3, high), and proposed **CRITICAL**: the same decision as the
-rule. In that replay Jev named medium speed as the operating state although high speed was the most frequent state (the
+rule. This supported, but did not prove, the suspected cause. In that replay Jev named medium speed as the operating state although high speed was the most frequent state (the
 two probabilities were nearly tied); this was recorded as a limitation. The other four files were not run live with Jev.
 
 # 7. Severity Model in KNIME (Workflow 03)
@@ -379,10 +375,11 @@ NORMAL) were introduced one at a time, and each was detected by a test.
 
 ## 9.1 End-to-end decisions on the five real files
 
-All five evaluation files were run on the college Windows computer on 9 December 2026 with
-`python main.py batch --reuse-features --knime-mode manual`: KNIME workflow 02 was executed in the KNIME window, the
+All five evaluation files were run on the college Windows computer on 9 December 2026: 0E to 2E with
+`python main.py batch --reuse-features --knime-mode manual`, and 3E and 4E individually with the same settings
+(section 9.5). In every run KNIME workflow 02 was executed in the KNIME window, the
 features and the Random Forest model came from `shared/`, all five agents wrote live crewAI explanations with llama3.2,
-and Jev used the labelled rule fallback (section 6.5). Because Jev was unavailable, the value that drove the action is
+and Jev used the labelled rule fallback (section 6.5). Because Jev was unavailable, the value that drove the action was
 the **heuristic unbalance score** min(1, share of flagged windows / 0.5), not a model probability.
 
 | File | True level | Windows | Windows flagged | RF median level | Heuristic unbalance score | Severity | Action |
@@ -396,7 +393,7 @@ the **heuristic unbalance score** min(1, share of flagged windows / 0.5), not a 
 The actions followed the expected pattern (0E and 1E NORMAL, 2E WATCH, 3E and 4E CRITICAL), and the Random Forest median
 level equalled the true level for all five files. The input features and the model in every run had the same SHA-256
 fingerprints as the files in `shared/` (recorded by the Data Inspector), so all five runs used identical inputs. Four
-earlier attempts that stopped after agent 1 or 2 were not used as results (section 10.4).
+earlier attempts that stopped after agent 1 or 2 were not used as results (sections 9.5 and 10.4).
 
 ![Action chosen by the workflow against the true unbalance level, with the heuristic unbalance score of each file.](results/charts/decision_vs_true_level.png){width=85%}
 
@@ -436,7 +433,17 @@ All five agents in all five final runs produced live crewAI explanations. They d
 decisions correctly in most cases, but some sentences written by the small (1B-parameter) model contradicted the
 structured facts: in Archit's live 3E run the strategy text spoke of the z-score although the FFT had been selected, and
 the health text read a score of 1.00 as "no unbalance". Because every log kept the computed facts in a separate JSON block and the decisions were taken
-from those facts, these errors did not affect any decision; the facts are the authority (`docs/validation.md`).
+from those facts, these errors did not affect any decision; the facts were treated as the authority (`docs/validation.md`).
+
+## 9.5 Troubleshooting Note: the batch stopped after 2E
+
+The college batch (`python main.py batch`) produced good runs for 0E, 1E and 2E and then stopped. In addition, four
+attempts (`runs/2026-12-09_09-14-48` and `09-24-57` before the 0E run, `22-18-44` and `22-21-35` between the 2E and
+3E runs) stopped after agent 1 or 2 without a decision. In manual mode the code waited for the Enter key after asking
+for KNIME to be executed, and in these attempts Enter was pressed before KNIME had written its outputs, so Python found
+no fresh `window_results.csv` and stopped (the cause is explained in section 10.4). To finish the evidence, 3E and 4E
+were run individually with exactly the same settings, and the five good runs were combined in
+`results/final_runs/final_results.md` and `batch_results.md`. The incomplete attempts were kept out of the results.
 
 # 10. Automation with n8n
 
@@ -474,7 +481,7 @@ CRITICAL, and the alert e-mail was received.
 
 ![The same reply, scrolled: run folder 2026-12-10_12-16-52, severity high and true unbalance level 3.](results/screenshots/n8n_laptop_real/03_http_request_result_severity_and_run_folder.png){width=100%}
 
-![The alert e-mail "URGENT: shaft unbalance" received on a phone: 3E.csv, score 1, severity high, with the run folder.](results/screenshots/n8n_laptop_real/05_critical_alert_email_received.jpeg){width=35%}
+![The alert e-mail "URGENT: shaft unbalance" received on a phone: 3E.csv, severity high, with the run folder. The e-mail template still labels the value "P"; it was the heuristic unbalance score (1.0).](results/screenshots/n8n_laptop_real/05_critical_alert_email_received.jpeg){width=35%}
 
 ## 10.3 Troubleshooting Note: KNIME paths between Windows and Linux
 
@@ -488,13 +495,13 @@ test execution in KNIME then wrote fresh `states.csv` and `window_results.csv` (
 ## 10.4 Troubleshooting Note: KNIME's manual mode ended its wait too early
 
 In manual mode the original code printed "click Execute all in KNIME, then press Enter" and waited for the Enter key.
-On the college computer four batch attempts stopped after agent 1 or 2, and on the laptop the first n8n run failed
+On the college computer four earlier attempts stopped after agent 1 or 2, and on the laptop the first n8n run failed
 after two seconds with "KNIME workflow '02_analysis_engine' did not recreate nonempty window_results.csv, states.csv".
 The cause was found by systematic debugging: a key press made before the prompt appeared (for example the Enter of a
 pasted command) was stored by the terminal and consumed immediately by the wait, before KNIME had run. This was
 reproduced in a test terminal, where the wait ended after 0.00 seconds. The wait for Enter was therefore removed:
-Python now deletes KNIME's old output files, prints the instruction, and continues by itself as soon as KNIME has
-written new, complete files (same size at two checks in a row), with a 30-minute limit. Two tests were written first
+Python deleted KNIME's old output files, printed the instruction, and continued by itself as soon as KNIME has
+written new, complete files (same size at two checks in a row), with a 30-minute limit, from then on. Two tests were written first
 and failed before the fix (`tests/test_knime_lifecycle.py`); after the fix the real laptop run in section 10.2
 succeeded at the first attempt.
 
@@ -526,7 +533,7 @@ the same sequence: **brainstorming** produced a design document, **writing-plans
 the plan was carried out with **executing-plans**, every Python change was written test-first with
 **test-driven-development**, errors were investigated with **systematic-debugging**, claims were checked with
 **verification-before-completion**, and the work was reviewed with **requesting-code-review**. The evidence was
-committed to each member's branch:
+committed to each member's branch (Archit used the same skills through Codex, as his screenshot shows):
 
 **Divisha** (features and severity model):
 

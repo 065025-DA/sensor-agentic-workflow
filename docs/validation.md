@@ -38,5 +38,31 @@ The actions follow the expected pattern (0E and 1E NORMAL, 2E WATCH, 3E and 4E C
 **Failed attempts, not used as results.** Run folders `2026-12-09_09-14-48`, `2026-12-09_09-24-57`, `2026-12-09_22-18-44` and `2026-12-09_22-21-35` stopped after agent 1 or 2 with no decision. In each case Enter was pressed before KNIME had finished writing `window_results.csv` and `states.csv`, so the pipeline correctly refused to continue.
 
 ## Remaining
-- Archit's live Jev (`tev1:0.8b`) run, to be added here by Archit.
-- Save screenshots and real Superpowers execution/review evidence. Do not substitute simulated outputs.
+- Live 3E strategy run completed; separate live health replay completed with no fallback. A single uninterrupted all-live run and live runs on the other four files were not performed.
+- Archit's five Superpowers screenshots and review records are committed. Do not substitute simulated outputs.
+
+## Live Jev comparison — 10 December 2026
+
+Comparison reference: the five actual college PC runs above. The five baseline rows are from the college results. Archit's live 3E run on 10 December used Tev1:0.8b for all three method choices; the final health call used the labelled rule fallback. A subsequent health-only replay on the preserved 3E results succeeded using the corrected client, without rerunning KNIME or executing actions. Other live datasets were not run.
+
+| Dataset | Rule heuristic score | Rule severity | Rule action | Live Jev probability | Live Jev severity | Live Jev action |
+|---|---:|---|---|---|---|---|
+| 0E | 0.000 | none | NORMAL | Not run | Not run | Not run |
+| 1E | 0.021 | slight | NORMAL | Not run | Not run | Not run |
+| 2E | 0.927 | moderate | WATCH | Not run | Not run | Not run |
+| 3E | 1.000 | high | CRITICAL | 0.836564 (replay) | high (replay) | CRITICAL (proposed in replay) |
+| 4E | 1.000 | severe | CRITICAL | Not run | Not run | Not run |
+
+The fallback score is a heuristic, not a calibrated probability, so numerical differences are descriptive rather than probability calibration measurements. The baseline chose FFT for all three threads and its RF median severity matched each true level. For a live run, inspect all three `strategy_sources` entries and `health_source` in `decision.json`; a successful availability probe or `jev_enabled: true` alone is insufficient. Compare the actual selected methods, severity and action; document any differences or labelled fallback. The actual 3E strategy probabilities and final decision provenance are documented below.
+
+### Actual 3E Mac run (2026-12-10_09-53-50)
+
+Tev1:0.8b made all three strategy choices (FFT; probabilities 0.989451452107372, 0.9903751877124966, 0.9895990700721315). The control file contained fft,fft,fft at threshold 3. The uploaded run CSV independently verifies 837 windows, flags 607/408/598, 672 windows flagged on any sensor (80.2867%), zero mismatches across 2511 FFT flags, RF prediction counts 5 moderate, 831 high, 1 severe. All five explanation sources were crewAI. Final health source was rule (invalid_response), so the 1.000 score is a heuristic and not a Tev1 probability. Both runs produced high severity and CRITICAL. The model hash matched the college run; feature file hashes differed (possible platform line endings, not established), so byte identity is not claimed.
+
+Limitations: the raw rejected health response was not retained. Ollama documents score as a probability-weighted, potentially fractional rubric level (https://ollama.com/library/tev1). The original client rejected fractional scores; a narrow compatibility fix and regression tests address that hypothesis, subsequently verified in a real replay. Some 1B crewAI explanations contradict structured facts (strategy prose says z-score although selected FFT; health prose interprets 1.00 as no unbalance). Use structured facts and decision records as authority; preserve raw logs rather than silently rewriting them. See results/jev_live_runs/2026-12-10_09-53-50/verification.md.
+
+### Live health decision replay (10 Dec 2026, 12:41)
+
+The original real KNIME 3E outputs were preserved. Using client commit `26bef986be97b12576ebfc97932d166ceceef2c5`, a separate live health request to Tev1:0.8b returned HTTP 200. All 30 selected Jev regression tests passed in 0.12 s (not a new full-suite result). The validated health source was `jev`, with no fallback. The model returned P(unbalanced)=0.8365642080307621 and a fractional severity score of 2.856871390399549, rounded to level 3 (high); its highest severity probability was 0.6043020790231741 for level 3. The severity distribution sums to one and its weighted mean matches the returned score. The old integer-only validator would reject this replay's response, though the original rejected response is unavailable. The proposed action was CRITICAL; no new action was executed.
+
+The model chose medium_speed (0.4471730174635073) rather than the actual modal high_speed (0.44063759577052014); the observed counts were high 296, medium 278, low 263. This discrepancy and low choice confidence (0.12031950105930345) should be reported rather than silently corrected. The three live FFT selections and subsequent health replay agree with the college rules on strategy, high severity and CRITICAL action, but not operating state. The heuristic score and model probability are not calibration equivalents. Evidence: [raw API response](../results/jev_live_runs/20261210-124122-health-replay/raw_api_response.json), [health replay](../results/jev_live_runs/20261210-124122-health-replay/health_replay.json), [targeted test transcript](../results/jev_live_runs/20261210-124122-health-replay/pytest.txt). These are separate from the original run and do not establish a single uninterrupted all-live execution.

@@ -78,7 +78,7 @@ KNIME_IO_DIR = PROJECT_ROOT / os.getenv("KNIME_IO_DIR", "knime_io")
 
 # How Python starts KNIME:
 #   batch    = run the workflow headless from the command line (fully automatic)
-#   manual   = Python pauses and asks you to press "Execute all" in KNIME, then Enter
+#   manual   = you click "Execute all" in KNIME; Python waits until the new output files appear
 #   simulate = TESTING ONLY: a Python stand-in produces KNIME-shaped files
 KNIME_MODE = os.getenv("KNIME_MODE", "batch")
 

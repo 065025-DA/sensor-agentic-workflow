@@ -104,7 +104,7 @@ python main.py train-model --folder data/sample
 python main.py run --input data/sample/3E.csv --offline
 ```
 
-If batch mode misbehaves, add `--knime-mode manual`: Python tells you which workflow to execute in the KNIME window and waits for Enter.
+If batch mode misbehaves, add `--knime-mode manual`: Python tells you which workflow to execute in the KNIME window and continues by itself when KNIME's output files appear.
 
 ---
 

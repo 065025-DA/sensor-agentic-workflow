@@ -19,8 +19,10 @@ This is how the agents GUIDE the data-modelling engine, as the brief asks:
 Three ways to start KNIME (config.KNIME_MODE):
     batch    : headless, from the command line (KNIME's batch application).
                Fully automatic - used by n8n.
-    manual   : Python prints which workflow to run, you click "Execute all"
-               in KNIME, then press Enter. Safe fallback for the demo.
+    manual   : Python prints which workflow to run, you click "Reset all"
+               and "Execute all" in KNIME, and Python continues by itself
+               when KNIME's output files appear (no Enter key: a stray key
+               press could end the wait too early). Fallback for the demo.
     simulate : TESTING ONLY. tests/simulate_knime.py writes files with the
                same columns, so the Python side can be tested on a machine
                without KNIME. Every run log says SIMULATED if this was used.
@@ -160,11 +162,15 @@ def run_workflow(name):
             status = "SIMULATED (Python stand-in, not KNIME - testing only)"
             deadline = time.monotonic()
         elif mode == "manual":
-            print(f"\n>>> In KNIME, open workflow '{name}', reset affected nodes, click 'Execute all', "
-                  "wait until every node is green, then press Enter here.")
-            input()
+            # We do NOT wait for Enter: a key pressed earlier in the terminal would end the
+            # wait at once (bug seen on 10 Dec 2026 with api.py). The old output files were
+            # deleted above, so we simply wait until KNIME writes new ones.
+            print(f"\n>>> In KNIME, open workflow '{name}', click 'Reset all', then 'Execute all'. "
+                  f"Python continues by itself when KNIME has written {', '.join(output_names)}.",
+                  flush=True)
             status = "KNIME (run manually in the KNIME window)"
-            deadline = time.monotonic()
+            deadline = time.monotonic() + config.KNIME_TIMEOUT_SECONDS
+            _wait_until_written(expected, deadline)
         else:
             deadline = time.monotonic() + config.KNIME_TIMEOUT_SECONDS
             status = _run_batch(name, workflow_dir, deadline)
@@ -205,6 +211,19 @@ def _run_batch(name, workflow_dir, deadline):
     if result.returncode != 0:
         raise RuntimeError(f"KNIME workflow '{name}' failed with exit code {result.returncode}. See {log}.")
     return f"KNIME batch mode (exit code {result.returncode})"
+
+
+def _wait_until_written(files, deadline):
+    """Manual mode: wait until every file exists, is not empty and has stopped growing
+    (same size at two checks in a row), so we never read a file KNIME is still writing."""
+    last_sizes = None
+    while time.monotonic() < deadline:
+        sizes = [path.stat().st_size if path.is_file() else 0 for path in files]
+        if all(sizes) and sizes == last_sizes:
+            return
+        last_sizes = sizes
+        time.sleep(0.5)
+    # Time is up: _wait_for_outputs then reports which files are missing.
 
 
 def _wait_for_outputs(name, files, deadline):

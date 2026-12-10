@@ -131,6 +131,12 @@ def chart_anomaly_rates(table, path):
     plt.close(fig)
 
 
+def score_label(p):
+    """Label for a point on the decision chart. With Jev unavailable the value is the
+    heuristic unbalance score min(1, flagged share / 0.5), not a probability, so it is not called "P"."""
+    return f"score {float(p):.2f}"
+
+
 def chart_decisions(table, path):
     title = "Action chosen vs true unbalance level"
     done = table[table["action"] != PENDING]
@@ -140,7 +146,7 @@ def chart_decisions(table, path):
     y = done["action"].map(ACTION_ORDER.index)
     ax.plot(done["true_level"], y, color=BLUE, linewidth=2, marker="o", markersize=9)
     for lvl, yy, p in zip(done["true_level"], y, done["p_unbalanced"]):
-        ax.annotate(f"P={float(p):.2f}", (lvl, yy), textcoords="offset points", xytext=(0, 10),
+        ax.annotate(score_label(p), (lvl, yy), textcoords="offset points", xytext=(0, 10),
                     ha="center", color=INK, fontsize=9)
     ax.set_xticks(range(5), [f"{lvl}E" for lvl in range(5)])
     ax.set_yticks(range(3), ACTION_ORDER)

@@ -56,7 +56,7 @@ Connect both triggers (1 and 2) to the HTTP Request. Save, then export: workflow
 ## 7.4 Run it
 
 - Click **Execute workflow**. The HTTP node can take a few minutes (KNIME runs twice and all five agents run).
-- If `KNIME_MODE=manual` is set, the terminal running `api.py` asks you to execute each KNIME workflow and press Enter there.
+- If `KNIME_MODE=manual` is set, the terminal running `api.py` asks you to execute each KNIME workflow (Reset all, then Execute all); it continues by itself when KNIME has written its output files (time limit: `KNIME_TIMEOUT_SECONDS`, 30 min). Give the n8n HTTP Request a long Timeout (e.g. 600000 ms).
 - The output shows the decision JSON, and exactly one of the three end nodes turns green.
 - A new folder appears in `runs/`.
 
